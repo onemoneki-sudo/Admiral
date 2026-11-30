@@ -27,6 +27,11 @@ Never crossed for the goal or for speed; when one is in the way, hand it to the 
   delivering; if so, defer it to the deferred list rather than widen the task. Decide this yourself.
 - A finding holds only on evidence (a failure the code as it stands can reach, a breach of the brief's acceptance or
   of a recorded decision); one without it is answered with the evidence against it, not fixed on a guess.
+- A reachable failure blocks when real use meets it, counted at real volume (runs a day across every tenant), or when
+  its harm cannot be undone (data lost, one tenant shown another's, money wrong, access widened, a wrong message sent
+  out). One that needs rare timing or extreme data and recovers, retries or is noticed on the spot by a user or an
+  operator is deferred, saying why it is rare and how it recovers. A rare case whose fix needs a large change (a lock,
+  the shared entry point, a data structure) goes to whoever decides: the fix is a risk of its own.
 - Two kinds are fixed whatever the goal: a regression this work brought, and a security finding on lines you changed,
   which is fixed or disproved with evidence, never deferred.
 - Handing work over, say unasked, with evidence, whether it serves the goal, stays in scope and holds for every case of

@@ -1,6 +1,6 @@
 {
   "name": "admiral",
-  "version": "0.2.26",
+  "version": "0.2.27",
   "description": "Admiral's playbook skills for running many coding-agent sessions on one repository",
   "author": {
     "name": "Admiral contributors"
