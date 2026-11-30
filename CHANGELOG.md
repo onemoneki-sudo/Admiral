@@ -5,6 +5,14 @@ Each version says what changed for someone using Admiral. The version lives in `
 Claude Code keeps an installed plugin in its cache, one copy per version, so a change to the sidebar or the playbook
 reaches people only when the version moves.
 
+## 0.2.27 (2026-11-30)
+
+**Playbook**
+- principles: a reachable failure blocks only when real use meets it, counted at real volume, or when its harm cannot
+  be undone. A rare one that recovers or is noticed on the spot is deferred, saying why it is rare and how it
+  recovers. A rare case that needs a large fix goes to whoever decides, since that fix is a risk of its own. Reviewers
+  who keep raising strictly possible edge cases no longer hold delivery open round after round.
+
 ## 0.2.26 (2026-11-28)
 
 **Board**
