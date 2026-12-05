@@ -5,6 +5,16 @@ Each version says what changed for someone using Admiral. The version lives in `
 Claude Code keeps an installed plugin in its cache, one copy per version, so a change to the sidebar or the playbook
 reaches people only when the version moves.
 
+## 0.2.28 (2026-12-05)
+
+**Playbook**
+- pipeline: review by a different model now also covers a change to a document that adds or alters what it says
+  about the code (paths, functions, commands, settings, numbers) or what it tells people to do (rules, guides). The
+  reviewer checks each such claim against what it rests on (the code, its configuration, the rules above it), and
+  the document points at the code where it can instead of restating details that will change. Changes that keep
+  the meaning still get your own read of the final diff. A wrong claim in a rule misleads everyone who follows it,
+  and such claims slipped through while every document change counted as low-risk.
+
 ## 0.2.27 (2026-11-30)
 
 **Playbook**

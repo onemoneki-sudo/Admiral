@@ -56,12 +56,16 @@ proves the same version. Both checks run at the same time:
   paths; a test that scans the tree is affected by what it scans). Trust an impact tool only once it has been checked
   on this project against changes whose affected tests are known, and add every later miss to that set. Run the whole
   suite only when you cannot tell what is affected or the change is global (configuration, startup, dependencies, CI).
-- **Review by a different model** when behaviour changed (Codex for Claude's code, read-only `claude -p` for Codex's);
-  otherwise your own read of the final diff. Run it non-interactively, time-limited, with finite input (`codex exec ...
-  </dev/null`, or it waits for input). Give it the goal, the brief's decisions, the diff and the repository's review
-  prompt, and ask about goal, scope and kind too; never your conclusions, which anchor it. A change too large for one
-  review goes in complete parts, with a seam where two parts call each other or share data inside one of them, so no
-  interface goes unreviewed.
+- **Review by a different model** when behaviour changed (Codex for Claude's code, read-only `claude -p` for Codex's),
+  and when a change to a document adds or alters what it says about the code (paths, functions, commands, settings,
+  numbers) or what it tells people to do (rules, guides): the reviewer checks each such claim against what it rests on
+  (the code, its configuration, the rules above it), since a wrong one misleads everyone who acts on it, and the
+  document points at the code where it can rather than restating details that will change. Otherwise, as for changes
+  that keep the meaning, your own read of the final diff. Run the review non-interactively, time-limited, with finite
+  input (`codex exec ... </dev/null`, or it waits for input). Give it the goal, the brief's decisions, the diff and the
+  repository's review prompt, and ask about goal, scope and kind too; never your conclusions, which anchor it. A change
+  too large for one review goes in complete parts, with a seam where two parts call each other or share data inside
+  one of them, so no interface goes unreviewed.
 - Word a security review as checking that each protection holds, since a provider may refuse what reads as an attack.
   A part still refused is recorded as unreviewed, and a PR whose required security review is unfinished does not go
   ready: finish it by an independent review the person approves, never by retrying the refused call in another
