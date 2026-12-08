@@ -8,12 +8,12 @@ reaches people only when the version moves.
 ## 0.2.29 (unreleased)
 
 **Playbook**
-- roles: before a commander decides how something is fixed, or adds a mechanism such as a lock, a single flight, a
-  cache or stored state, it logs the one point every path of that kind passes through and whether the fix sits there,
-  and for a mechanism what it saves counted at real volume. When it cannot name them, it finds them out before
-  deciding. Decisions taken mid-batch never pass the plan review that asks these questions: a kind patched only where
-  it first surfaced kept coming back in the next area, and a mechanism added without its worth counted brought new
-  races and was withdrawn.
+- roles: before a commander decides how something is fixed, or adds a mechanism such as a lock, merging duplicate
+  concurrent calls, a cache or stored state, it logs the one point every path of that kind passes through and whether
+  the fix sits there, and for a mechanism its benefit estimated at realistic volume. When it cannot name them, it
+  finds them out before deciding. The plan review still comes first; this covers the decisions taken after it, which
+  it never sees. A kind patched only where it first surfaced kept coming back in the next area, and a mechanism added
+  without its benefit estimated brought new races and was withdrawn.
 
 ## 0.2.28 (2026-12-05)
 

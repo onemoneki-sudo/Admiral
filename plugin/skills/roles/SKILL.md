@@ -16,10 +16,11 @@ tracks; executors build.
   `claude -n` or `/rename`). It splits the work, writes the briefs, dispatches, decides within the person's
   authorisation and logs why, brings the person's decisions together with options and a recommendation, pushes for the
   batch and writes its summary (wrapup); it writes no product code, keeping its context for decisions.
-- Before a commander decides how something is fixed, or adds a mechanism (a lock, a single flight, a cache, stored
-  state), it logs the one point every path of that kind passes through and whether the fix sits there, and for a
-  mechanism what it saves counted at real volume; what it cannot name it finds out first. Such decisions skip the plan
-  review, and a kind patched where it surfaced comes back in the next area.
+- Before a commander decides how something is fixed, or adds a mechanism (a lock, merging duplicate concurrent calls,
+  a cache, stored state), it logs the one point every path of that kind passes through and whether the fix sits there,
+  and for a mechanism its benefit estimated at realistic volume; what it cannot name it finds out first. This holds
+  most for decisions taken after the plan review, which that review never sees: a kind patched where it surfaced comes
+  back in the next area.
 - An unrelated batch gets a new commander, so the last batch's state and rules do not carry into it.
 - **Executor**: works from its brief, sends what it cannot decide to its commander with options and a recommendation,
   keeps a status note in the batch folder (current state on top), commits locally, and tends its PR once pushed.
