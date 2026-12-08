@@ -332,7 +332,7 @@ admiral lock acquire | release | status | port  共享资源的锁
 admiral lock stats [--days <天数>]              每把锁多常有人等、等了多久、占了多久
 admiral run --lock '<锁>[|<锁>]' --who <名> [--port] [--limit <分钟>] [--priority <p>] [--ready <检查>] -- <命令>
                                                 在锁下跑命令（a|b 拿空的那把），到时连子进程一起停，结束放锁
-admiral run stop --lock <锁>                    停掉用 --ready 起的服务，并放掉它的锁
+admiral run stop --lock <锁> [--run <编号>]     停掉用 --ready 起的服务：照抄它就绪那行打印的命令
 admiral focus <tty>                             把一个对话的标签页调到最前（macOS：终端、iTerm2）
 admiral demo [--lang zh]                        一支虚构的舰队，不用自己的舰队也能看效果
 admiral where                                   状态目录

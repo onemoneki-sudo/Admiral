@@ -3,6 +3,7 @@
 import json
 import os
 import shutil
+import signal
 import socket
 import subprocess
 import sys
@@ -149,7 +150,7 @@ class Run(unittest.TestCase):
                          f"test -s {seen}", "--", "sh", "-c", f'echo "$ADMIRAL_LOCK" > {seen}; exec sleep 600')
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("holding z-task-server, a-shared-db", r.stdout)
-        self.assertIn("`admiral run stop --lock z-task-server`", r.stdout)
+        self.assertIn("`admiral run stop --lock z-task-server --run ", r.stdout)
         with open(seen) as fh:
             self.assertEqual(fh.read().strip(), "z-task-server")  # $ADMIRAL_LOCK, the first given, as well
         self.assertEqual(self.admiral("run", "stop", "--lock", "z-task-server").returncode, 0)
@@ -166,7 +167,9 @@ class Run(unittest.TestCase):
         os.kill(supervisor, 9)
         self.assertTrue(gone_soon(supervisor))
         self.assertTrue(alive(pid))  # the service runs on, its lock with it
-        r = self.admiral("run", "stop", "--lock", "web")
+        stop_with = r.stdout.split("stop it with `admiral ")[1].split("`")[0].split()  # the ready line's command
+        self.assertEqual(stop_with[:4], ["run", "stop", "--lock", "web"])
+        r = self.admiral(*stop_with)
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("supervisor was gone", r.stdout)
         self.assertTrue(gone_soon(pid))
@@ -302,12 +305,37 @@ class Run(unittest.TestCase):
         r = self.admiral("run", "--lock", "pg-1|pg-2", "--who", "s t", "--ready", '[ "$ADMIRAL_LOCK" = pg-1 ]',
                          "--ready-timeout", "5", "--", "sleep", "600")  # the check sees the lock taken too
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("admiral run stop --lock pg-1`", r.stdout)
+        self.assertIn("admiral run stop --lock pg-1 --run ", r.stdout)
         r = self.admiral("run", "stop", "--lock", "pg-1|pg-2")
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("pg-1 (s t [run ", r.stderr)
         self.assertEqual(self.admiral("run", "stop", "--lock", "pg-1").returncode, 0)
         self.assertEqual(self.visible(), [])
+
+    def test_a_stop_naming_an_ended_run_leaves_the_next_holder_alone(self):
+        def start(who):
+            r = self.admiral("run", "--lock", "pg-1|pg-2", "--who", who, "--ready", "true", "--", "sleep", "600")
+            self.assertEqual(r.returncode, 0, r.stderr)
+            return r.stdout.split("--run ")[1].split("`")[0], int(self.owner("pg-1")["pid"])
+        self.assertEqual(self.admiral("lock", "acquire", "pg-2", "--who", "holder").returncode, 0)  # both take pg-1
+        mine, my_pid = start("mine")
+        os.kill(my_pid, signal.SIGTERM)  # it ends by itself, as at its limit
+        self.wait_for(lambda: not self.owner("pg-1"))
+        theirs, their_pid = start("theirs")
+        r = self.admiral("run", "stop", "--lock", "pg-1", "--run", mine)  # the line printed when mine was ready
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn(f"run {mine} has already ended; pg-1 is held by another run now (theirs [run {theirs}])",
+                      r.stdout)
+        self.assertTrue(alive(their_pid))
+        for bad in ("", "../x"):  # an empty variable in a script must not mean "whoever holds it"
+            r = self.admiral("run", "stop", "--lock", "pg-1", "--run", bad)
+            self.assertNotEqual(r.returncode, 0)
+            self.assertIn("--run takes the run's id", r.stderr)
+        self.assertTrue(alive(their_pid))
+        self.assertEqual(self.admiral("run", "stop", "--lock", "pg-1", "--run", theirs).returncode, 0)
+        self.assertTrue(gone_soon(their_pid))
+        r = self.admiral("run", "stop", "--lock", "pg-1", "--run", theirs)  # again: it has ended, which is success
+        self.assertEqual((r.returncode, r.stdout.strip()), (0, f"run {theirs} has already ended"))
 
     def test_it_needs_a_lock_and_a_command(self):
         self.assertNotEqual(self.admiral("run", "--who", "s t", "--", "true").returncode, 0)

@@ -7,6 +7,13 @@ reaches people only when the version moves.
 
 ## 0.2.29 (unreleased)
 
+**CLI**
+- The stop command a service's ready line prints now names the run (`admiral run stop --lock <n> --run <id>`) and
+  stops only that run, whether it waits, runs or has just ended; once it has ended, a lock since taken by another run
+  is left alone. Without `--run` the command works as before. Before, stopping a
+  service that had already ended by its shared slot (`pg-1`, taken from `pg-1|pg-2`) stopped whoever held it next,
+  and a choice could not carry a task's own lock name to stop it by instead.
+
 **Playbook**
 - roles: before a commander decides how something is fixed, or adds a mechanism such as a lock, merging duplicate
   concurrent calls, a cache or stored state, it logs the one point every path of that kind passes through and whether

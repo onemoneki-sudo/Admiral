@@ -558,7 +558,7 @@ def serve(cfg, a, argv):
             if ok and not cut["why"]:
                 port = f" on port {rec['port']}" if rec.get("port") else ""
                 mine = as_given(rec["locks"], a.lock)
-                stop_with = f"admiral run stop --lock {shlex.quote(mine[0])}"
+                stop_with = f"admiral run stop --lock {shlex.quote(mine[0])} --run {run_id}"
                 print(f"ready{port}: pid {rec['pid']}, holding {', '.join(mine)}; output in {log}; stop it "
                       f"with `{stop_with}` (it stops by itself after {a.limit:g} minutes)")
                 ready = True
@@ -573,7 +573,8 @@ def serve(cfg, a, argv):
             except subprocess.TimeoutExpired:
                 held = ((get(status_path(cfg, run_id)) or {}).get("locks") or [])[:1]
                 say(f"its supervisor (pid {sup.pid}) did not stop; "
-                    + (f"`admiral run stop --lock {shlex.quote(held[0])}`" if held else f"stop it: kill {sup.pid}"))
+                    + (f"`admiral run stop --lock {shlex.quote(held[0])} --run {run_id}`" if held
+                       else f"stop it: kill {sup.pid}"))
 
 
 def tail(path, lines=15):
@@ -584,20 +585,40 @@ def tail(path, lines=15):
         return ""
 
 
-def stop_run(cfg, name):
+RUN_ID = re.compile(r"[0-9a-f]{8}")  # uuid4().hex[:8], as serve() makes it
+
+
+def stop_run(cfg, name, run=None):
     """Stop the run holding `name`: its supervisor stops the command and releases the locks. With the supervisor
-    gone, this does it, as far as it can tell the processes are still the run's own."""
+    gone, this does it, as far as it can tell the processes are still the run's own. Given `run`, the id the ready
+    line printed, it stops that run, found by its id, whether it waits, runs or has just ended: once it has ended,
+    `name` may be another run's, which is left alone."""
     if "|" in name:  # each may be held by a run of its own
         held = [f"{n} ({(get(status_path(cfg, (get(holder_path(cfg, n)) or {}).get('id', '-'))) or {}).get('who')})"
                 for n in name.split("|") if get(holder_path(cfg, n))]
         return False, ("name the lock the run holds, one of: " + "; ".join(held) if held
                        else f"no run holds any of {name}")
-    rec = get(status_path(cfg, (get(holder_path(cfg, name)) or {}).get("id", "-")))
-    if not rec:
-        return False, f"no run holds {name}"
+    holder = (get(holder_path(cfg, name)) or {}).get("id", "-")
+    if run is not None:  # that run, by its own record: whoever holds the name now is not consulted
+        if not RUN_ID.fullmatch(run):
+            return False, f"--run takes the run's id as its ready line prints it, not {run!r}"
+        rec = get(status_path(cfg, run))
+        if not rec:  # it has ended: nothing of it is left to stop
+            other = get(status_path(cfg, holder)) if holder != run else None
+            return True, (f"run {run} has already ended" + (f"; {name} is held by another run now "
+                                                             f"({other.get('who')}), left alone" if other else ""))
+        if rec.get("locks") and name not in rec["locks"]:
+            return False, f"run {run} does not hold {name}; it holds {', '.join(rec['locks'])}"
+    else:
+        rec = get(status_path(cfg, holder))
+        if not rec:
+            return False, f"no run holds {name}"
     locks = ", ".join(rec["locks"])
     if alive(rec["supervisor"], rec.get("supervisorStart")):
-        os.kill(rec["supervisor"], signal.SIGTERM)
+        try:
+            os.kill(rec["supervisor"], signal.SIGTERM)
+        except ProcessLookupError:  # it ended just now: the checks below see how it left things
+            pass
         end = time.monotonic() + GRACE + 20
         while time.monotonic() < end and alive(rec["supervisor"], rec.get("supervisorStart")):
             time.sleep(0.2)
@@ -656,14 +677,15 @@ recording of its pid on the locks done, whether or not it succeeded. A run waits
 saying whom it waits for; to give up sooner, stop it (Ctrl-C, or a signal to it), which leaves the line.
 
 A service adds --ready: the run returns once the check succeeds, saying the pid, the locks held and the stop command,
-and a supervisor keeps the service and its locks in the background until `admiral run stop --lock <name>` or the
+and a supervisor keeps the service and its locks in the background until the stop command it printed or the
 limit. Keep the service itself in the foreground (postgres -D rather than pg_ctl start): a daemon leaves the group,
 and one that left before it was seen cannot be stopped.
 
 `--lock 'db-1|db-2'` (quoted: | is the shell's) takes whichever comes free first, and must then be the run's only
 --lock, as waiting on a choice while holding another lock can deadlock two runs. The command and the check read the
 locks taken from $ADMIRAL_LOCK (the first --lock given) and $ADMIRAL_LOCKS (all, as given), and the port from $PORT.
-The ready line, and its stop command, name the first --lock given: give the task's own name first. Each
+The ready line, and its stop command, name the first --lock given and the run's id: stopped with that command,
+a run that has already ended leaves the lock's new holder alone, even when the lock was a shared slot. Each
 run holds its locks as "<who> [run <id>]", so two runs given one --who never release each other's."""
 
 EXAMPLES = """examples:
@@ -671,7 +693,7 @@ EXAMPLES = """examples:
   admiral run --lock 'db-1|db-2' --who "Checkout-API db tests" -- bash -c 'DB=$ADMIRAL_LOCK make db-test'
   admiral run --lock checkout-ui-server --port --who "Checkout-UI dev server" \\
       --ready 'curl -fs localhost:$PORT/health' -- bash -c 'exec npm run dev -- --port "$PORT"'
-  admiral run stop --lock checkout-ui-server"""
+  admiral run stop --lock checkout-ui-server --run 3f9a1c2e"""
 
 
 def main(cfg, argv):
@@ -680,15 +702,17 @@ def main(cfg, argv):
     if argv[:1] == ["stop"]:
         ap = argparse.ArgumentParser(
             prog="admiral run stop", formatter_class=VERBATIM,
-            description="Stop the run holding a lock: the command, everything it started, then its locks. It stops "
-                        "whatever\nrun holds that name now, not necessarily the one you started: stop a service by "
-                        "a lock name only its\ntask uses, given first in its --lock, as its ready line names it.",
-            epilog="example:\n  admiral run stop --lock checkout-ui-server")
+            description="Stop the run holding a lock: the command, everything it started, then its locks. Use the "
+                        "command\nthe ready line printed: its --run stops only that run, so once it has ended, a lock "
+                        "since taken\nby another run is left alone. Without --run it stops whatever run holds the "
+                        "name now.",
+            epilog="example:\n  admiral run stop --lock pg-1 --run 3f9a1c2e")
         ap.add_argument("--lock", required=True,
                         help="a lock the run holds, as admiral lock status and the ready line show it (db-1, not "
                              "db-1|db-2)")
+        ap.add_argument("--run", metavar="ID", help="the run's id, as the ready line gives it: stop only that run")
         a = ap.parse_args(argv[1:])
-        ok, msg = stop_run(load(), a.lock)
+        ok, msg = stop_run(load(), a.lock, a.run)
         print(msg, file=sys.stdout if ok else sys.stderr)
         return 0 if ok else 1
     run_id = argv[1] if argv[:1] == ["--supervise"] and len(argv) > 1 else ""
