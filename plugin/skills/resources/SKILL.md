@@ -16,8 +16,8 @@ contention is not blamed on the code.
 - A service runs the same way with `--ready`, in the foreground (`postgres -D`, not `pg_ctl start`), since a daemon
   escapes what the run can stop, and under a lock named for it even when it holds nothing scarce, so it can be stopped
   and seen.
-- `admiral run stop` stops whatever run holds that name now, not the one you started: give a service a lock name only
-  this task uses, first (`--lock <task>-server --lock db-1`), and stop it by that name, never by a shared slot's.
+- Stop a service with the command its ready line printed, which names the run: without `--run`, `admiral run stop`
+  stops whatever run holds that lock now, which after yours ended may be another's.
 - A lock taken by hand (`admiral lock --help`) carries the pid of what uses the resource, or it can be taken over
   while still in use; told it was taken from you, stop using the resource.
 - Release locks, ports and services as soon as you are done, not when the PR merges.

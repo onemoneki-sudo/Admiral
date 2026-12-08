@@ -483,7 +483,7 @@ class Help(unittest.TestCase):
             self.assertRegex(out, rf"\n  {opt}( [A-Z]+)? +\S|\n  {opt}( [A-Z]+)?\n +\S", opt)
         self.assertIn("$ADMIRAL_LOCK", out)
         self.assertIn("examples:", out)
-        self.assertIn("not necessarily the one you started", self.run_cli("run", "stop", "--help").stdout)
+        self.assertIn("a lock since taken\nby another run is left alone", self.run_cli("run", "stop", "--help").stdout)
         self.assertIn("--days N", self.run_cli("lock", "stats", "--help").stdout)
         self.assertIn("--limit counts from when the command starts, once every lock (and the port)\nis taken, and "
                       "--ready-timeout from when the run is seen running", out)
