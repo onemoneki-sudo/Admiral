@@ -5,6 +5,16 @@ Each version says what changed for someone using Admiral. The version lives in `
 Claude Code keeps an installed plugin in its cache, one copy per version, so a change to the sidebar or the playbook
 reaches people only when the version moves.
 
+## 0.2.29 (unreleased)
+
+**Playbook**
+- roles: before a commander decides how something is fixed, or adds a mechanism such as a lock, merging duplicate
+  concurrent calls, a cache or stored state, it logs the one point every path of that kind passes through and whether
+  the fix sits there, and for a mechanism its benefit estimated at realistic volume. When it cannot name them, it
+  finds them out before deciding. The plan review still comes first; this covers the decisions taken after it, which
+  it never sees. A kind patched only where it first surfaced kept coming back in the next area, and a mechanism added
+  without its benefit estimated brought new races and was withdrawn.
+
 ## 0.2.28 (2026-12-05)
 
 **Playbook**
