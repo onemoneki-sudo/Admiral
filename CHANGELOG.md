@@ -8,8 +8,9 @@ reaches people only when the version moves.
 ## 0.2.29 (unreleased)
 
 **CLI**
-- `admiral run stop` stops only your own run: the stop command a service's ready line prints now names the run
-  (`--run <id>`), and once that run has ended, a lock since taken by another run is left alone. Before, stopping a
+- The stop command a service's ready line prints now names the run (`admiral run stop --lock <n> --run <id>`) and
+  stops only that run, whether it waits, runs or has just ended; once it has ended, a lock since taken by another run
+  is left alone. Without `--run` the command works as before. Before, stopping a
   service that had already ended by its shared slot (`pg-1`, taken from `pg-1|pg-2`) stopped whoever held it next,
   and a choice could not carry a task's own lock name to stop it by instead.
 

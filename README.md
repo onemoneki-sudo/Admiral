@@ -369,7 +369,7 @@ admiral lock stats [--days <n>]                 how often each lock was waited f
 admiral run --lock '<n>[|<n>]' --who <w> [--port] [--limit <min>] [--priority <p>] [--ready <check>] -- <command>
                                                 a command under locks (a|b: whichever is free), stopped whole at its
                                                 limit, locks released
-admiral run stop --lock <n> --run <id>          stop a service started with --ready (as its ready line says)
+admiral run stop --lock <n> [--run <id>]        stop a service started with --ready: copy its ready line's command
 admiral focus <tty>                             bring a session's tab to the front (macOS: Terminal, iTerm2)
 admiral demo                                    a made-up fleet, to see Admiral without one
 admiral where                                   the state directory

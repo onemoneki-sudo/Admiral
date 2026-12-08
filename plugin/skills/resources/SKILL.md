@@ -14,7 +14,7 @@ contention is not blamed on the code.
 - Run what uses it with `admiral run` (`admiral run --help`), which holds the locks exactly while the command runs
   and stops all it started at the end or its `--limit`.
 - A service runs the same way with `--ready`, in the foreground (`postgres -D`, not `pg_ctl start`), since a daemon
-  escapes what the run can stop, and under a lock named for it even when it holds nothing scarce, so it can be stopped
+  escapes what the run can stop, and, when it holds nothing scarce, under a lock named for it, so it can be stopped
   and seen.
 - Stop a service with the command its ready line printed, which names the run: without `--run`, `admiral run stop`
   stops whatever run holds that lock now, which after yours ended may be another's.

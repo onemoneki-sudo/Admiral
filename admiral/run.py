@@ -585,23 +585,34 @@ def tail(path, lines=15):
         return ""
 
 
+RUN_ID = re.compile(r"[0-9a-f]{8}")  # uuid4().hex[:8], as serve() makes it
+
+
 def stop_run(cfg, name, run=None):
     """Stop the run holding `name`: its supervisor stops the command and releases the locks. With the supervisor
     gone, this does it, as far as it can tell the processes are still the run's own. Given `run`, the id the ready
-    line printed, it stops only that run: once it has ended, `name` may be another run's, which is left alone."""
+    line printed, it stops that run, found by its id, whether it waits, runs or has just ended: once it has ended,
+    `name` may be another run's, which is left alone."""
     if "|" in name:  # each may be held by a run of its own
         held = [f"{n} ({(get(status_path(cfg, (get(holder_path(cfg, n)) or {}).get('id', '-'))) or {}).get('who')})"
                 for n in name.split("|") if get(holder_path(cfg, n))]
         return False, ("name the lock the run holds, one of: " + "; ".join(held) if held
                        else f"no run holds any of {name}")
     holder = (get(holder_path(cfg, name)) or {}).get("id", "-")
-    if run and holder != run:  # the run asked for has ended; whoever holds the name now is not touched
-        other = get(status_path(cfg, holder))
-        return True, (f"run {run} has already ended" + (f"; {name} is held by another run now ({other.get('who')}),"
-                                                         " left alone" if other else ""))
-    rec = get(status_path(cfg, holder))
-    if not rec:
-        return False, f"no run holds {name}"
+    if run is not None:  # that run, by its own record: whoever holds the name now is not consulted
+        if not RUN_ID.fullmatch(run):
+            return False, f"--run takes the run's id as its ready line prints it, not {run!r}"
+        rec = get(status_path(cfg, run))
+        if not rec:  # it has ended: nothing of it is left to stop
+            other = get(status_path(cfg, holder)) if holder != run else None
+            return True, (f"run {run} has already ended" + (f"; {name} is held by another run now "
+                                                             f"({other.get('who')}), left alone" if other else ""))
+        if rec.get("locks") and name not in rec["locks"]:
+            return False, f"run {run} does not hold {name}; it holds {', '.join(rec['locks'])}"
+    else:
+        rec = get(status_path(cfg, holder))
+        if not rec:
+            return False, f"no run holds {name}"
     locks = ", ".join(rec["locks"])
     if alive(rec["supervisor"], rec.get("supervisorStart")):
         os.kill(rec["supervisor"], signal.SIGTERM)

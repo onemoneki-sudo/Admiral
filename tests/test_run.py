@@ -167,7 +167,9 @@ class Run(unittest.TestCase):
         os.kill(supervisor, 9)
         self.assertTrue(gone_soon(supervisor))
         self.assertTrue(alive(pid))  # the service runs on, its lock with it
-        r = self.admiral("run", "stop", "--lock", "web")
+        stop_with = r.stdout.split("stop it with `admiral ")[1].split("`")[0].split()  # the ready line's command
+        self.assertEqual(stop_with[:4], ["run", "stop", "--lock", "web"])
+        r = self.admiral(*stop_with)
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("supervisor was gone", r.stdout)
         self.assertTrue(gone_soon(pid))
@@ -325,8 +327,15 @@ class Run(unittest.TestCase):
         self.assertIn(f"run {mine} has already ended; pg-1 is held by another run now (theirs [run {theirs}])",
                       r.stdout)
         self.assertTrue(alive(their_pid))
+        for bad in ("", "../x"):  # an empty variable in a script must not mean "whoever holds it"
+            r = self.admiral("run", "stop", "--lock", "pg-1", "--run", bad)
+            self.assertNotEqual(r.returncode, 0)
+            self.assertIn("--run takes the run's id", r.stderr)
+        self.assertTrue(alive(their_pid))
         self.assertEqual(self.admiral("run", "stop", "--lock", "pg-1", "--run", theirs).returncode, 0)
         self.assertTrue(gone_soon(their_pid))
+        r = self.admiral("run", "stop", "--lock", "pg-1", "--run", theirs)  # again: it has ended, which is success
+        self.assertEqual((r.returncode, r.stdout.strip()), (0, f"run {theirs} has already ended"))
 
     def test_it_needs_a_lock_and_a_command(self):
         self.assertNotEqual(self.admiral("run", "--who", "s t", "--", "true").returncode, 0)
