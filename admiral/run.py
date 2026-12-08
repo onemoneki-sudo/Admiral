@@ -615,7 +615,10 @@ def stop_run(cfg, name, run=None):
             return False, f"no run holds {name}"
     locks = ", ".join(rec["locks"])
     if alive(rec["supervisor"], rec.get("supervisorStart")):
-        os.kill(rec["supervisor"], signal.SIGTERM)
+        try:
+            os.kill(rec["supervisor"], signal.SIGTERM)
+        except ProcessLookupError:  # it ended just now: the checks below see how it left things
+            pass
         end = time.monotonic() + GRACE + 20
         while time.monotonic() < end and alive(rec["supervisor"], rec.get("supervisorStart")):
             time.sleep(0.2)
