@@ -30,7 +30,7 @@ Several Claude Code sessions work on this machine in parallel, and the Admiral p
 - admiral:pipeline - before a feature or fix (the task brief comes first), when development is done, before the full test gate and before pushing.
 - admiral:roles - when named a commander, when given work large enough to split across sessions, and when dispatching or receiving work.
 - admiral:resources - before heavy tests or anything else that needs a shared resource.
-- admiral:wrapup - after a PR merges or closes, when your work ends before its PR does (handed over, given up, delivered in another PR), and when asked which sessions can be closed.`
+- admiral:wrapup - after a PR merges or closes, when your work ends before its PR merges or closes or with no PR (handed over, given up, delivered in another PR), and when asked which sessions can be closed.`
 
 const board = atom({ plugin: 'admiral', key: 'board' } as const, null)
 const readError = atom({ plugin: 'admiral', key: 'readError' } as const, '')
@@ -517,7 +517,9 @@ export const register: Register = on => {
           <Box flexGrow={1}>
             <Text dimColor>{fmt('to_tidy', { n: b.hints.length })}</Text>
           </Box>
-          <Button key="hints" label={fmt(hintsOpen ? 'hide' : 'show')} onPress={() => update($, isHintsOpen, v => !v)} />
+          {(b.tidy?.length ? b.tidy.some(g => g.items.length > 1) : true) && (
+            <Button key="hints" label={fmt(hintsOpen ? 'hide' : 'show')} onPress={() => update($, isHintsOpen, v => !v)} />
+          )}
         </Box>,
       )
       // grouped by kind, a line each saying what they are and what to do, every hint under its line when opened; a

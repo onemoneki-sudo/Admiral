@@ -1,6 +1,6 @@
 ---
 name: wrapup
-description: What to do after a PR merges or closes and when a batch ends, and which AI sessions can be closed - processes, locks, when a worktree and branch may be deleted, the batch summary, the board's close verdicts. Read when a PR of yours has merged or closed, when your task ends before its PR does (handed over, given up, delivered inside another PR), when a batch ends or is paused for days, or when deciding which sessions to close.
+description: What to do after a PR merges or closes and when a batch ends, and which AI sessions can be closed - processes, locks, when a worktree and branch may be deleted, the batch summary, the board's close verdicts. Read when a PR of yours has merged or closed, when your task ends before its PR merges or closes or with no PR (handed over, given up, delivered inside another PR), when a batch ends or is paused for days, or when deciding which sessions to close.
 ---
 
 # Wrap-up
@@ -11,11 +11,13 @@ leave the next batch one page.
 ## After a PR merges or closes
 
 The session that owns the PR does it at once; if that session has been closed, its commander does it for that task
-only. Work that ends before a PR of its own merges or closes is wrapped up the same way before its session closes:
-work given up, and work handed over, where the session taking over keeps what it still uses and the registration
-moves to it. A train's car whose session closes first leaves its registration for the train's owner, who wraps it up
-once the train merges. A session that closed without wrapping up is wrapped up by its commander or, with none, by the
-session the person asks; while its registration, worktree or a lock remains, the board lists it under To tidy.
+only. Work that ends before a PR of its own merges or closes, or with none, is wrapped up the same way before its
+session closes: work given up, and work handed over, where the session taking over keeps what it still uses and the
+registration moves to it. A train's car whose session closes first frees its processes and locks and reports done,
+but keeps its worktree and branch: the train's owner deletes them once the train merges, as its plan lists them. A
+session that closed without wrapping up is wrapped up by its commander or, with none, by the session the person
+asks; the board lists it under To tidy while it is registered and its PRs are not all merged, or a worktree or lock
+of it remains.
 
 1. Take stock from the machine and GitHub, not memory: worktrees, branches, locks, processes, registrations, plans,
    temporary data, each with whose it is (`admiral list`, `admiral lock status`, `git worktree list`).

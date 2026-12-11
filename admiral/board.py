@@ -72,6 +72,7 @@ TEXT = words_mod.phrases({
                           "(merged {done}/{n}): no longer shown; admiral plan close --lead \"{lead}\" puts it away, "
                           "or its commander, opened again, takes it up",
         "h_gone": "registered but the session has ended: {who} (`admiral done --who \"{who}\"` once confirmed)",
+        "h_gone_unsure": "registered, and the session may have ended: {who} (not everything read; check first)",
         "h_worktree_gone": "worktree no longer exists: {who} -> {wt}",
         "h_pr_done": "{label}, still registered: {who}; wrap it up",
         "h_stale_phase": "phase not updated for over {hours} hours: {who} ({phase})",
@@ -80,8 +81,8 @@ TEXT = words_mod.phrases({
                        "sort {n:it|them} out by the wrapup playbook, which brings you only what needs you, grouped",
         "g_gone_left": "{n} ended {n:session|sessions} whose PRs merged left a worktree or lock: have one session clear "
                        "{n:it|them} by the wrapup playbook",
-        "g_gone_unsure": "{n} {n:session|sessions} may have ended, but a session file did not read, so {n:it|they} "
-                         "may still run: check before wrapping {n:it|them} up",
+        "g_gone_unsure": "{n} {n:session|sessions} may have ended, but not everything read (a session file or "
+                         "GitHub): check before wrapping {n:it|them} up",
         "g_unlinked": "{n} open {n:PR belongs|PRs belong} to no session: the session that owns each should add its "
                       "branch to its registration",
         "g_guessed": "{n} {n:PR is|PRs are} counted for the session that pushed {n:it|them} or did the work: that "
@@ -156,12 +157,13 @@ TEXT = words_mod.phrases({
         "h_plan_dormant": "{lead} 的批次已超过 {days} 天没有动静，批次里也没有对话在运行（已合并 {done}/{n}）：已不再显示；"
                           "用 admiral plan close --lead \"{lead}\" 收起它，或重新打开总指挥接着做",
         "h_gone": "已登记但对话已结束：{who}（确认后 admiral done --who \"{who}\"）",
+        "h_gone_unsure": "已登记，对话可能已结束：{who}（有东西没读到，先核实）",
         "h_worktree_gone": "worktree 已不存在：{who} → {wt}",
         "h_pr_done": "{label}，但仍在登记中：{who}，可以收尾",
         "h_stale_phase": "阶段超过 {hours} 小时未更新：{who}（{phase}）",
         "g_gone_open": "{n} 个对话已结束，PR 没有全部合并（或没有 PR）：交给一个对话按收尾规则（wrapup）整理，要你定的它分好类再给你",
         "g_gone_left": "{n} 个对话已结束、PR 已合并，只剩 worktree 或锁没清：交给一个对话按收尾规则清掉",
-        "g_gone_unsure": "{n} 个对话可能已结束，但有会话文件读不出，可能还在运行：先核实再收尾",
+        "g_gone_unsure": "{n} 个对话可能已结束，但有东西没读到（会话文件或 GitHub）：先核实再收尾",
         "g_unlinked": "{n} 个 PR 没对应到任何对话：请负责的对话把分支补进登记",
         "g_guessed": "{n} 个 PR 按推送或修改记录算给了对话：请那个对话把分支补进登记",
         "g_lead_pushed": "{n} 个 PR 由总指挥推送：请它用 admiral plan add 登记进交付清单",
@@ -871,8 +873,11 @@ def build_one(cfg, use_gh=True, now=None, starts=sessions.proc_starts, fetch=git
             # what is left to do differs. While a session file is unread, whether it ended is not known at all: check
             # first. Else a delivered task leaves its worktree or a lock to clear, and one whose PRs are not all merged
             # may be work given up, handed over or delivered inside another PR, for wrap-up to sort
-            kind = "gone_unsure" if broken or shapeless or nameless else "gone_left" if delivered else "gone_open"
-            tips.append((kind, T["h_gone"].format(who=r["who"])))
+            left = any(w and os.path.isdir(w) for w in wts) or \
+                any(who == n or who.startswith(n + " ") for who in locks.values() for n in names)
+            unsure = broken or shapeless or nameless or not gh_ok or (delivered and not left)
+            kind = "gone_unsure" if unsure else "gone_left" if delivered else "gone_open"
+            tips.append((kind, T["h_gone_unsure" if unsure else "h_gone"].format(who=r["who"])))
             continue
         wt = first(r.get("worktree"))
         if wt and not os.path.isdir(wt):

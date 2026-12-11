@@ -274,7 +274,7 @@ class KnownBySession(World):
         b = self.build(use_gh=False)
         row = next(x for x in b["unassigned"] if x["sessionId"] == "s3")
         self.assertEqual((row["registered"], row["branches"]), (False, []))
-        self.assertTrue([h for h in b["hints"] if "has ended: worker" in h], b["hints"])
+        self.assertTrue([h for h in b["hints"] if "ended: worker" in h], b["hints"])
 
     def test_a_plan_keeps_its_owner_through_a_rename(self):
         self.register_as("old", "s3", branch="feat/a", phase="accepting", extra={"aka": []})
@@ -317,10 +317,10 @@ class KnownBySession(World):
         self.register_as("old", "s9", branch="feat/a")  # s9 runs, outside the projects, under another name
         self.session(9, "renamed", cwd="/w/other")
         self.session(4, "keeper")
-        self.assertFalse([h for h in self.build(use_gh=False)["hints"] if "has ended: old" in h])
+        self.assertFalse([h for h in self.build(use_gh=False)["hints"] if "ended: old" in h])
         self.register_as("gone", "s8", branch="feat/b")  # s8 ended; another session elsewhere took its name
         self.session(7, "gone", cwd="/w/other")
-        self.assertTrue([h for h in self.build(use_gh=False)["hints"] if "has ended: gone" in h])
+        self.assertTrue([h for h in self.build(use_gh=False)["hints"] if "ended: gone" in h])
 
     def test_a_registration_without_a_session_is_found_by_name(self):
         self.register("worker", branch="feat/a")
@@ -459,13 +459,13 @@ class PutAway(World):
         with open(os.path.join(self.root, "sessions", "77.json"), "w") as fh:
             fh.write("{ half written")
         b = self.ended_with(worktree=os.path.join(self.root, "gone"))
-        self.assertTrue([h for h in b["hints"] if "has ended: worker" in h], b["hints"])
+        self.assertTrue([h for h in b["hints"] if "may have ended: worker" in h], b["hints"])
 
     def test_a_session_file_missing_a_field_keeps_it(self):
         with open(os.path.join(self.root, "sessions", "77.json"), "w") as fh:
             json.dump({"sessionId": "s9", "name": "worker", "status": "busy", "cwd": "/w/app"}, fh)  # no pid
         b = self.ended_with(worktree=os.path.join(self.root, "gone"))
-        self.assertTrue([h for h in b["hints"] if "has ended: worker" in h], b["hints"])
+        self.assertTrue([h for h in b["hints"] if "may have ended: worker" in h], b["hints"])
 
     def test_a_worktree_with_a_comma_in_its_path_is_seen_whole(self):
         wt = os.path.join(self.root, "work,tree")
@@ -487,7 +487,7 @@ class PutAway(World):
         with open(os.path.join(self.root, "sessions", "7.json"), "w") as fh:
             json.dump({"pid": 7, "sessionId": "s7", "status": "busy", "cwd": "/w/app", "procStart": START}, fh)
         b = self.ended_with()
-        self.assertTrue([h for h in b["hints"] if "has ended: worker" in h], b["hints"])
+        self.assertTrue([h for h in b["hints"] if "may have ended: worker" in h], b["hints"])
 
     def test_one_made_by_hand_for_a_running_session_known_by_another_registration_stays(self):
         self.register_as_session("task-name", "s9", branch="feat/new")
@@ -561,7 +561,7 @@ class ToTidy(World):
         self.ended("maybe", "feat/a", "MERGED", worktree=os.path.join(self.root, "gone"))
         g = self.groups(self.build())
         self.assertEqual(list(g), ["gone_unsure"])
-        self.assertIn("may have ended, but a session file did not read", g["gone_unsure"]["head"])
+        self.assertIn("may have ended, but not everything read (a session file or GitHub)", g["gone_unsure"]["head"])
 
     def test_while_a_session_file_is_unread_no_ended_session_is_said_to_have_ended(self):
         self.session(4, "keeper")
@@ -573,6 +573,7 @@ class ToTidy(World):
         g = self.groups(self.build())
         self.assertEqual(list(g), ["gone_unsure"])
         self.assertEqual(g["gone_unsure"]["n"], 2)
+        self.assertFalse([h for h in g["gone_unsure"]["items"] if "has ended" in h])  # not said where not known
 
 
 class ToTidyInChinese(ToTidy):
