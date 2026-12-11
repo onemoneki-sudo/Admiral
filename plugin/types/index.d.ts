@@ -54,6 +54,8 @@ export type Board = {
   groups: Group[]
   unassigned: Row[]
   hints: string[]
+  // To tidy by kind (Admiral 0.2.30 on): what each group is and what to do, its hints under it
+  tidy?: { kind: string; n: number; head: string; items: string[]; project?: string }[]
   health?: string[]
   green?: { faint: number[]; full: number[] }
   words: Record<string, string | string[] | Record<string, string>>

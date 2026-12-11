@@ -5,6 +5,23 @@ Each version says what changed for someone using Admiral. The version lives in `
 Claude Code keeps an installed plugin in its cache, one copy per version, so a change to the sidebar or the playbook
 reaches people only when the version moves.
 
+## 0.2.30 (2026-12-11)
+
+**Board and sidebar**
+- To tidy is grouped by kind, a line each that says what the hints are, how many, and what to do, largest first; the
+  sidebar shows those lines under its count, and opening it shows every hint under its line (`tidy` in board.json;
+  `hints` stays as it was). A session that ended is now told apart three ways: its PR merged but a worktree or lock is
+  left, no merged PR shows its work, or it may still run (a session file did not read). Before, a machine with many
+  ended sessions showed only "to tidy 71", and opening it gave 71 lines, 65 of them the same sentence.
+
+**Playbook**
+- wrapup: work that ends without a PR of its own merging (a train's car, work given up or handed over) is wrapped up
+  the same way before its session closes, and a session that closed without it is wrapped up by its commander or the
+  session the person asks. What is left goes to the person sorted by what it is, each group with its count, evidence
+  and a recommendation, never as a tool's list: a session had passed on "426 items for you to decide".
+- workspace: `admiral done` comes once wrapped up, also when the work stops without a merge; the reminder names that
+  moment for wrapup.
+
 ## 0.2.29 (2026-12-09)
 
 **CLI**

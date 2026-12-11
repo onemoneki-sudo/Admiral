@@ -518,6 +518,67 @@ class PutAway(World):
         self.assertEqual(self.kept(self.ended_with()), ["worker"])
 
 
+class ToTidy(World):
+    """To tidy, grouped by kind: one line per kind saying what its hints are and what to do, every hint in one group."""
+
+    def ended(self, name, branch, state, worktree=""):
+        self.register(name, branch=branch, worktree=worktree)
+        self.prs[branch] = pr(len(self.prs) + 1, state)
+
+    def groups(self, b):
+        return {g["kind"]: g for g in b["tidy"]}
+
+    def test_many_of_one_kind_read_as_one_line_and_none_is_lost(self):
+        self.session(4, "keeper")
+        self.register("keeper")
+        self.session(5, "loose")  # running, not registered
+        self.transcript(5, (4, "keeper"))
+        for i in range(3):
+            self.ended(f"given-up-{i}", f"feat/open-{i}", "CLOSED")
+        self.ended("not-cleared", "feat/done", "MERGED", worktree=self.root)  # merged, its worktree still there
+        b = self.build()
+        g = self.groups(b)
+        self.assertEqual(g["gone_open"]["n"], 3)
+        self.assertEqual(g["gone_open"]["items"], [f"registered but the session has ended: given-up-{i} "
+                                                   f"(`admiral done --who \"given-up-{i}\"` once confirmed)"
+                                                   for i in range(3)])
+        self.assertIn("3 ended sessions with no merged PR to show: have one session sort them out", g["gone_open"]["head"])
+        self.assertIn("1 ended session whose PRs merged left a worktree or lock", g["gone_left"]["head"])
+        self.assertIn("1 running session is not registered: each should register", g["unregistered"]["head"])
+        self.assertEqual([x["kind"] for x in b["tidy"]][0], "gone_open")  # the largest first
+        every = [h for x in b["tidy"] for h in x["items"]]
+        self.assertEqual(sorted(every), sorted(b["hints"]))  # each hint in exactly one group
+        md = board.markdown(b)
+        self.assertIn(f"## To tidy ({len(b['hints'])})", md)
+        self.assertIn("- " + g["gone_open"]["head"] + "\n  - registered but the session has ended: given-up-0", md)
+
+    def test_merged_with_nothing_left_but_a_session_file_unread_is_its_own_kind(self):
+        self.session(4, "keeper")
+        self.register("keeper")
+        with open(os.path.join(self.root, "sessions", "77.json"), "w") as fh:
+            fh.write("{ half written")
+        self.ended("maybe", "feat/a", "MERGED", worktree=os.path.join(self.root, "gone"))
+        g = self.groups(self.build())
+        self.assertEqual(list(g), ["gone_unsure"])
+        self.assertIn("may have ended, but a session file did not read", g["gone_unsure"]["head"])
+
+
+class ToTidyInChinese(ToTidy):
+    language = "zh"
+
+    def test_many_of_one_kind_read_as_one_line_and_none_is_lost(self):
+        self.session(4, "keeper")
+        self.register("keeper")
+        for i in range(2):
+            self.ended(f"执行-{i}", f"feat/open-{i}", "CLOSED")
+        g = self.groups(self.build())
+        self.assertEqual(g["gone_open"]["head"], "2 个对话已结束，看不到 PR 合并：交给一个对话按收尾规则（wrapup）整理，"
+                                                 "要你定的它分好类再给你")
+
+    def test_merged_with_nothing_left_but_a_session_file_unread_is_its_own_kind(self):
+        pass
+
+
 class SeveralProjects(World):
     """[[projects]]: one board for several projects, each with its directories and repository."""
 
@@ -546,6 +607,9 @@ class SeveralProjects(World):
                          [("shop-worker [Shop]", "Shop"), ("tool-worker [Tool]", "Tool")])
         self.assertEqual([x["name"] for x in b["waiting"]], ["tool-worker [Tool]"])
         self.assertIn("Tool: running but not registered: tool-worker", b["hints"])
+        self.assertEqual([(g["project"], g["head"]) for g in b["tidy"]],
+                         [(p, f"{p}: 1 running session is not registered: each should register (admiral register)")
+                          for p in ("Shop", "Tool")])
 
     def test_each_project_asks_its_own_repository_for_its_own_branches(self):
         self.session(3, "shop-worker")
@@ -970,6 +1034,7 @@ class Linking(World):
         self.assertEqual((x["pr"]["number"], x["guessedBranches"], x["milestone"]), (9, ["feat/b"], 5))
         self.assertTrue(any("PR #9 (feat/b) is counted for worker" in h for h in b["hints"]))
         self.assertFalse(any("belongs to no session" in h for h in b["hints"]))
+        self.assertIn("add the branch to its registration", {g["kind"]: g for g in b["tidy"]}["guessed"]["head"])
 
     def test_a_branch_taken_by_work_still_counts_for_the_batch_after_its_pr_merges(self):
         self.moved()
@@ -1042,6 +1107,8 @@ class Linking(World):
         self.assertEqual((g["summary"]["prs"], g["leadRow"]["guessedBranches"], g["leadRow"]["pr"]), (2, ["feat/b"], None))
         self.assertTrue(any("PR #2 (feat/b) was pushed by Commander-A" in h for h in b["hints"]))
         self.assertFalse(any("belongs to no session" in h for h in b["hints"]))
+        self.assertEqual([g["kind"] for g in b["tidy"]], ["lead_pushed"])  # its step is the plan, not a registration
+        self.assertIn("admiral plan add", b["tidy"][0]["head"])
         self.prs["feat/b"] = pr(2, "MERGED")
         s = self.group(self.build(), "Commander-A")["summary"]
         self.assertEqual((s["prsMerged"], s["prs"]), (1, 2))

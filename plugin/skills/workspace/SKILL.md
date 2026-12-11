@@ -21,7 +21,7 @@ Each session works in its own place, says where it is, and touches nothing it do
   accepts, `checking` for the delivery check (after acceptance, or in its place for a change that skips it),
   `needs_you` whenever you ask the person anything, `waiting` on anyone or anything else, `paused`, `done`. The board
   shows less while you need the person, wait or pause, so on resuming report the phase you are really in. End with
-  `admiral done --who "<name>"`.
+  `admiral done --who "<name>"` once wrapped up (wrapup), also when the work stops without a merge.
 
 ## Each to its own
 

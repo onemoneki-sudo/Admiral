@@ -75,6 +75,33 @@ TEXT = words_mod.phrases({
         "h_worktree_gone": "worktree no longer exists: {who} -> {wt}",
         "h_pr_done": "{label}, still registered: {who}; wrap it up",
         "h_stale_phase": "phase not updated for over {hours} hours: {who} ({phase})",
+        # To tidy, one line per kind: what its hints are and what to do, each hint under it
+        "g_gone_open": "{n} ended {n:session|sessions} with no merged PR to show: have one session sort {n:it|them} "
+                       "out by the wrapup playbook, which brings you only what needs you, grouped",
+        "g_gone_left": "{n} ended {n:session|sessions} whose PRs merged left a worktree or lock: have one session clear "
+                       "{n:it|them} by the wrapup playbook",
+        "g_gone_unsure": "{n} {n:session|sessions} may have ended, but a session file did not read: check before "
+                         "wrapping {n:it|them} up",
+        "g_unlinked": "{n} open {n:PR belongs|PRs belong} to no session: the session that owns each should add its "
+                      "branch to its registration",
+        "g_guessed": "{n} {n:PR is|PRs are} counted for whoever pushed {n:it|them}: that session should add the branch "
+                     "to its registration",
+        "g_lead_pushed": "{n} {n:PR|PRs} pushed by a commander: it should add {n:it|them} to its plan (admiral plan add)",
+        "g_unregistered": "{n} running {n:session is|sessions are} not registered: each should register (admiral "
+                          "register)",
+        "g_renamed": "{n} {n:registration is|registrations are} under an old name: register again under the new "
+                     "name, `done` the old",
+        "g_idle": "{n} {n:session|sessions} idle for days: close those whose work is over",
+        "g_twice": "{n} {n:session is|sessions are} open more than once: keep one of each",
+        "g_lead_gone": "{n} {n:commander|commanders} named by --lead {n:is|are} not running: open {n:it|them}, or "
+                       "register with another --lead",
+        "g_plan_dormant": "{n} {n:batch|batches} quiet for days: admiral plan close, or open its commander again",
+        "g_plan_finished": "{n} {n:batch|batches} all merged: admiral plan close",
+        "g_worktree_gone": "{n} registered {n:worktree no longer exists|worktrees no longer exist}: register again, "
+                           "or `done` once its work is over",
+        "g_pr_done": "{n} {n:session|sessions} still registered after {n:its|their} PR merged or closed: wrap "
+                     "{n:it|them} up",
+        "g_stale_phase": "{n} {n:phase|phases} not updated for long: each should report its phase (admiral state)",
         "x_gh": "gh failed: no PR or CI this time",
         "x_open_limit": "{n} open {n:PR is|PRs are} past the newest {limit}: {n:its|their} CI is not shown",
         "x_broken": "{n} session {n:file does|files do} not parse (Claude Code's internal format may have changed, or a file was being written); skipped",
@@ -132,6 +159,22 @@ TEXT = words_mod.phrases({
         "h_worktree_gone": "worktree 已不存在：{who} → {wt}",
         "h_pr_done": "{label}，但仍在登记中：{who}，可以收尾",
         "h_stale_phase": "阶段超过 {hours} 小时未更新：{who}（{phase}）",
+        "g_gone_open": "{n} 个对话已结束，看不到 PR 合并：交给一个对话按收尾规则（wrapup）整理，要你定的它分好类再给你",
+        "g_gone_left": "{n} 个对话已结束、PR 已合并，只剩 worktree 或锁没清：交给一个对话按收尾规则清掉",
+        "g_gone_unsure": "{n} 个对话可能已结束，但有会话文件读不出：先核实再收尾",
+        "g_unlinked": "{n} 个 PR 没对应到任何对话：请负责的对话把分支补进登记",
+        "g_guessed": "{n} 个 PR 按推送记录算给了对话：请那个对话把分支补进登记",
+        "g_lead_pushed": "{n} 个 PR 由总指挥推送：请它用 admiral plan add 登记进交付清单",
+        "g_unregistered": "{n} 个运行中的对话没登记：请它登记（admiral register）",
+        "g_renamed": "{n} 个登记还用着旧名：用新名重新登记，并 done 旧名",
+        "g_idle": "{n} 个对话空闲多日：任务已结束的按收尾规则关闭",
+        "g_twice": "{n} 个对话同时开了多份：每个只留一个",
+        "g_lead_gone": "{n} 个 --lead 指定的总指挥未运行：打开它，或改用别的 --lead 重新登记",
+        "g_plan_dormant": "{n} 个批次多日没有动静：用 admiral plan close 收起，或重新打开总指挥接着做",
+        "g_plan_finished": "{n} 个批次已全部合并：用 admiral plan close 收起",
+        "g_worktree_gone": "{n} 个登记的 worktree 已不存在：重新登记，或工作已结束的 done",
+        "g_pr_done": "{n} 个对话的 PR 已合并或关闭，仍在登记中：可以收尾",
+        "g_stale_phase": "{n} 个对话的阶段很久没更新：请它报一下现在的阶段（admiral state）",
         "x_gh": "gh 调用失败，本次未获取 PR/CI",
         "x_open_limit": "{n} 个打开的 PR 不在最新 {limit} 个之内，它们的 CI 状态无法显示",
         "x_broken": "{n} 个会话文件无法解析（可能是 Claude Code 内部格式变化或正在写入），已跳过",
@@ -480,6 +523,8 @@ def combine(cfg, views, boards):
         closable={k: [x for b in boards for x in b["closable"].get(k, [])] for b0 in boards[:1] for k in b0["closable"]},
         health=[f"{v.project}: {h}" for v, b in zip(views, boards) for h in b["health"]],
         hints=[f"{v.project}: {h}" for v, b in zip(views, boards) for h in b["hints"]],
+        tidy=sorted([dict(g, head=f"{v.project}: {g['head']}", project=v.project) for v, b in zip(views, boards)
+                     for g in b["tidy"]], key=lambda g: -g["n"]),
         projects=[v.project for v in views])
     return out
 
@@ -777,31 +822,33 @@ def build_one(cfg, use_gh=True, now=None, starts=sessions.proc_starts, fetch=git
 
     # a commander is listed as one by its name; a session just opened has had no message, nothing to register yet
     at_work = {c["sessionId"] for c in convs if c["hasTranscript"] or c["begun"]}
-    hints = [T["h_unregistered"].format(name=x["name"]) for x in rows
-             if not x["registered"] and not x["finished"] and not x["isCommander"] and x["sessionId"] in at_work]
+    # each hint says its kind where it is made, so To tidy groups them by what they are, not by their words
+    tips = [("unregistered", T["h_unregistered"].format(name=x["name"])) for x in rows
+            if not x["registered"] and not x["finished"] and not x["isCommander"] and x["sessionId"] in at_work]
     if mine:
         linked = {b for x in rows for b in x["branches"]} | {it["branch"] for p in plans for it in p["items"]}
         for p in mine["open"]:
             if p["headRefName"] not in linked:
                 wt = where.get(p["headRefName"])
-                hints.append(T["h_unlinked"].format(n=p["number"], branch=p["headRefName"],
-                                                    where=T["checked_out"].format(wt=wt) if wt else ""))
+                tips.append(("unlinked", T["h_unlinked"].format(n=p["number"], branch=p["headRefName"],
+                                                                where=T["checked_out"].format(wt=wt) if wt else "")))
     for x in rows:
         for b in x["guessedBranches"]:
             if b in prs and prs[b]["state"] == "OPEN":  # once merged, re-registering no longer matters
-                hints.append(T["h_lead_pushed" if x["isCommander"] else "h_guessed"].format(
-                    n=prs[b]["number"], branch=b, name=x["name"]))
+                kind = "lead_pushed" if x["isCommander"] else "guessed"  # to its plan, or to its registration
+                tips.append((kind, T["h_" + kind].format(
+                    n=prs[b]["number"], branch=b, name=x["name"])))
     for c in convs:
         r = c["reg"]
         if r and r["who"] != c["name"] and not r.get("sessionId"):  # one that follows its session needs nothing
-            hints.append(T["h_renamed"].format(old=r["who"], new=c["name"]))
+            tips.append(("renamed", T["h_renamed"].format(old=r["who"], new=c["name"])))
         if c["status"] == "idle" and c["statusSince"] and now - c["statusSince"] > cfg.idle_flag_s:
-            hints.append(T["h_idle"].format(days=cfg.idle_flag_s // 86400, name=c["name"]))
-    hints += [T["h_lead_gone"].format(lead=lead) for lead in orphans]
-    hints += [T["h_twice"].format(name=name, n=n, where=", ".join(where)) for name, n, where in open_twice]
-    hints += [T["h_plan_finished"].format(lead=lead) for lead in finished]
-    hints += [T["h_plan_dormant"].format(lead=lead, days=cfg.idle_flag_s // 86400, done=done, n=n)
-              for lead, done, n in dormant]
+            tips.append(("idle", T["h_idle"].format(days=cfg.idle_flag_s // 86400, name=c["name"])))
+    tips += [("lead_gone", T["h_lead_gone"].format(lead=lead)) for lead in orphans]
+    tips += [("twice", T["h_twice"].format(name=name, n=n, where=", ".join(where))) for name, n, where in open_twice]
+    tips += [("plan_finished", T["h_plan_finished"].format(lead=lead)) for lead in finished]
+    tips += [("plan_dormant", T["h_plan_dormant"].format(lead=lead, days=cfg.idle_flag_s // 86400, done=done, n=n))
+             for lead, done, n in dormant]
     running_here = {n for c in convs for n in [c["name"]] + c["former"]}  # every name a session here has or had
     nameless = any(not s.get("name") for s in live + elsewhere)  # by name, whether one ended cannot then be told
     for r in regs:
@@ -816,21 +863,29 @@ def build_one(cfg, use_gh=True, now=None, starts=sessions.proc_starts, fetch=git
             # worktree, as written whole or as the list it may be
             bs, names = branches_of(r.get("branch")), registry.names_of(r)
             wts = [r.get("worktree") or ""] + [w.strip() for w in (r.get("worktree") or "").split(",")]
-            if gh_ok and not broken and not shapeless and not nameless and bs and all((prs.get(b) or {}).get("state") == "MERGED" for b in bs) \
+            delivered = bool(gh_ok and bs and all((prs.get(b) or {}).get("state") == "MERGED" for b in bs))
+            if delivered and not broken and not shapeless and not nameless \
                     and not any(w and os.path.isdir(w) for w in wts) \
                     and not any(who == n or who.startswith(n + " ") for who in locks.values() for n in names):
                 continue
-            hints.append(T["h_gone"].format(who=r["who"]))
+            # what is left to do differs: a delivered task leaves its worktree or a lock to clear; one with no merged
+            # PR to show may be work given up, handed over or delivered inside another PR, for wrap-up to sort; one
+            # delivered with nothing left stays only while a session file is unread, and so may still be running
+            left = any(w and os.path.isdir(w) for w in wts) or \
+                any(who == n or who.startswith(n + " ") for who in locks.values() for n in names)
+            kind = "gone_open" if not delivered else "gone_left" if left else "gone_unsure"
+            tips.append((kind, T["h_gone"].format(who=r["who"])))
             continue
         wt = first(r.get("worktree"))
         if wt and not os.path.isdir(wt):
-            hints.append(T["h_worktree_gone"].format(who=r["who"], wt=wt))
+            tips.append(("worktree_gone", T["h_worktree_gone"].format(who=r["who"], wt=wt)))
         pr = github.pick(branches_of(r.get("branch")), prs)
         if pr and pr["state"] in ("MERGED", "CLOSED"):
-            hints.append(T["h_pr_done"].format(label=github.pr_label(pr, cfg.language)["label"], who=r["who"]))
+            tips.append(("pr_done", T["h_pr_done"].format(label=github.pr_label(pr, cfg.language)["label"], who=r["who"])))
         if r.get("phase") not in (None, "paused", "done") and r.get("phaseAt") and now - r["phaseAt"] > cfg.stale_phase_s:
-            hints.append(T["h_stale_phase"].format(hours=cfg.stale_phase_s // 3600, who=r["who"],
-                                                   phase=W["phases"].get(r["phase"], r["phase"])))
+            tips.append(("stale_phase", T["h_stale_phase"].format(hours=cfg.stale_phase_s // 3600, who=r["who"],
+                                                                  phase=W["phases"].get(r["phase"], r["phase"]))))
+    hints, tidy = [text for _, text in tips], grouped(tips, T)
 
     # Problems with the sources themselves: every other number depends on them, so they are shown apart.
     health = []
@@ -862,7 +917,18 @@ def build_one(cfg, use_gh=True, now=None, starts=sessions.proc_starts, fetch=git
             "prsMerged": sum(g["summary"]["prsMerged"] for g in groups) + solo[0],
             "prs": sum(g["summary"]["prs"] for g in groups) + solo[1],
             "mine": {"open": len(mine["open"]), "mergedToday": len(mine["mergedToday"])} if mine else None,
-            "groups": groups, "unassigned": unassigned, "closable": closable, "health": health, "hints": hints}
+            "groups": groups, "unassigned": unassigned, "closable": closable, "health": health, "hints": hints,
+            "tidy": tidy}
+
+
+def grouped(tips, T):
+    """To tidy by kind, the largest first (ties in the order they came): one line per kind saying what its hints are
+    and what to do, its hints under it, so a long list reads as a few lines. Every hint is in exactly one group."""
+    kinds = {}
+    for kind, text in tips:
+        kinds.setdefault(kind, []).append(text)
+    out = [{"kind": k, "n": len(xs), "head": T["g_" + k].format(n=len(xs)), "items": xs} for k, xs in kinds.items()]
+    return sorted(out, key=lambda g: -g["n"])
 
 
 def cell(s):
@@ -953,7 +1019,11 @@ def markdown(b, live=False):
         out += [f"- {T[k]}: {x['name']}{' (' + x['lead'] + ')' if x['lead'] else ''}, {x['why']}" for x in c[k]]
     if not any(c.values()):
         out.append(T["close_none"])
-    out += ["", T["tidy"].format(n=len(b["hints"]))] + [f"- {h}" for h in b["hints"]] + ([T["none"]] if not b["hints"] else [])
+    out += ["", T["tidy"].format(n=len(b["hints"]))]
+    for g in b.get("tidy", []):
+        out += [f"- {g['head']}"] + [f"  - {h}" for h in g["items"]]
+    if not b["hints"]:
+        out.append(T["none"])
     return "\n".join(out) + "\n"
 
 

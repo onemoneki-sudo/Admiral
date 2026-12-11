@@ -108,3 +108,21 @@ test('a refresh begun in the future (the clock was put back) is not taken for on
     'last-error.txt': { size: 0, mtimeMs: (now + 3600) * 1000 } }
   expect((await mount($, on, late, begun)).shown).toContain('may have stopped')
 })
+
+test('to tidy shows a line per kind, and each hint under it once opened', async ($, on) => {
+  const hints = ['registered but the session has ended: Gone-1', 'registered but the session has ended: Gone-2']
+  const tidy = [{ kind: 'gone_open', n: 2, head: '2 ended sessions with no merged PR to show: have one session sort them out', items: hints }]
+  const { ui, shown } = await mount($, on, { ...board, hints, tidy })
+  expect(shown).toContain('2 ended sessions with no merged PR to show')
+  expect(shown).not.toContain('Gone-1')
+  await ui.press({ key: 'hints' })
+  const opened = JSON.stringify(await ui.findAll({}))
+  expect(opened).toContain('Gone-1')
+  expect(opened).toContain('Gone-2')
+})
+
+test('a board written before the groups opens its hints as they are', async ($, on) => {
+  const { ui } = await mount($, on, { ...board, hints: ['running but not registered: Loose'] })
+  await ui.press({ key: 'hints' })
+  expect(JSON.stringify(await ui.findAll({}))).toContain('running but not registered: Loose')
+})
