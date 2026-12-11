@@ -30,7 +30,7 @@ Several Claude Code sessions work on this machine in parallel, and the Admiral p
 - admiral:pipeline - before a feature or fix (the task brief comes first), when development is done, before the full test gate and before pushing.
 - admiral:roles - when named a commander, when given work large enough to split across sessions, and when dispatching or receiving work.
 - admiral:resources - before heavy tests or anything else that needs a shared resource.
-- admiral:wrapup - after a PR merges or closes, when your work ends without one, and when asked which sessions can be closed.`
+- admiral:wrapup - after a PR merges or closes, when your work ends before its PR does (handed over, given up, delivered in another PR), and when asked which sessions can be closed.`
 
 const board = atom({ plugin: 'admiral', key: 'board' } as const, null)
 const readError = atom({ plugin: 'admiral', key: 'readError' } as const, '')
@@ -524,8 +524,8 @@ export const register: Register = on => {
       // board written before the groups (no `tidy`) shows its hints as they are
       if (b.tidy?.length) {
         b.tidy.forEach((g, i) => {
-          parts.push(<Text key={`g-${i}`} dimColor wrap="truncate-end">· {g.head}</Text>)
-          if (hintsOpen) g.items.forEach((hint, j) => parts.push(
+          parts.push(<Text key={`g-${i}`} dimColor wrap="wrap">· {g.head}</Text>)  // whole: its end says what to do
+          if (hintsOpen || g.items.length === 1) g.items.forEach((hint, j) => parts.push(
             <Box key={`g-${i}-${j}`} paddingLeft={2}><Text dimColor wrap="truncate-end">{hint}</Text></Box>))
         })
       } else if (hintsOpen) {

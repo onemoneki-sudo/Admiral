@@ -76,16 +76,16 @@ TEXT = words_mod.phrases({
         "h_pr_done": "{label}, still registered: {who}; wrap it up",
         "h_stale_phase": "phase not updated for over {hours} hours: {who} ({phase})",
         # To tidy, one line per kind: what its hints are and what to do, each hint under it
-        "g_gone_open": "{n} ended {n:session|sessions} with no merged PR to show: have one session sort {n:it|them} "
-                       "out by the wrapup playbook, which brings you only what needs you, grouped",
+        "g_gone_open": "{n} ended {n:session|sessions} whose PRs are not all merged (or have none): have one session "
+                       "sort {n:it|them} out by the wrapup playbook, which brings you only what needs you, grouped",
         "g_gone_left": "{n} ended {n:session|sessions} whose PRs merged left a worktree or lock: have one session clear "
                        "{n:it|them} by the wrapup playbook",
-        "g_gone_unsure": "{n} {n:session|sessions} may have ended, but a session file did not read: check before "
-                         "wrapping {n:it|them} up",
+        "g_gone_unsure": "{n} {n:session|sessions} may have ended, but a session file did not read, so {n:it|they} "
+                         "may still run: check before wrapping {n:it|them} up",
         "g_unlinked": "{n} open {n:PR belongs|PRs belong} to no session: the session that owns each should add its "
                       "branch to its registration",
-        "g_guessed": "{n} {n:PR is|PRs are} counted for whoever pushed {n:it|them}: that session should add the branch "
-                     "to its registration",
+        "g_guessed": "{n} {n:PR is|PRs are} counted for the session that pushed {n:it|them} or did the work: that "
+                     "session should add the branch to its registration",
         "g_lead_pushed": "{n} {n:PR|PRs} pushed by a commander: it should add {n:it|them} to its plan (admiral plan add)",
         "g_unregistered": "{n} running {n:session is|sessions are} not registered: each should register (admiral "
                           "register)",
@@ -159,11 +159,11 @@ TEXT = words_mod.phrases({
         "h_worktree_gone": "worktree 已不存在：{who} → {wt}",
         "h_pr_done": "{label}，但仍在登记中：{who}，可以收尾",
         "h_stale_phase": "阶段超过 {hours} 小时未更新：{who}（{phase}）",
-        "g_gone_open": "{n} 个对话已结束，看不到 PR 合并：交给一个对话按收尾规则（wrapup）整理，要你定的它分好类再给你",
+        "g_gone_open": "{n} 个对话已结束，PR 没有全部合并（或没有 PR）：交给一个对话按收尾规则（wrapup）整理，要你定的它分好类再给你",
         "g_gone_left": "{n} 个对话已结束、PR 已合并，只剩 worktree 或锁没清：交给一个对话按收尾规则清掉",
-        "g_gone_unsure": "{n} 个对话可能已结束，但有会话文件读不出：先核实再收尾",
+        "g_gone_unsure": "{n} 个对话可能已结束，但有会话文件读不出，可能还在运行：先核实再收尾",
         "g_unlinked": "{n} 个 PR 没对应到任何对话：请负责的对话把分支补进登记",
-        "g_guessed": "{n} 个 PR 按推送记录算给了对话：请那个对话把分支补进登记",
+        "g_guessed": "{n} 个 PR 按推送或修改记录算给了对话：请那个对话把分支补进登记",
         "g_lead_pushed": "{n} 个 PR 由总指挥推送：请它用 admiral plan add 登记进交付清单",
         "g_unregistered": "{n} 个运行中的对话没登记：请它登记（admiral register）",
         "g_renamed": "{n} 个登记还用着旧名：用新名重新登记，并 done 旧名",
@@ -863,17 +863,15 @@ def build_one(cfg, use_gh=True, now=None, starts=sessions.proc_starts, fetch=git
             # worktree, as written whole or as the list it may be
             bs, names = branches_of(r.get("branch")), registry.names_of(r)
             wts = [r.get("worktree") or ""] + [w.strip() for w in (r.get("worktree") or "").split(",")]
-            delivered = bool(gh_ok and bs and all((prs.get(b) or {}).get("state") == "MERGED" for b in bs))
-            if delivered and not broken and not shapeless and not nameless \
+            delivered = bool(prs_read and bs and all((prs.get(b) or {}).get("state") == "MERGED" for b in bs))
+            if gh_ok and delivered and not broken and not shapeless and not nameless \
                     and not any(w and os.path.isdir(w) for w in wts) \
                     and not any(who == n or who.startswith(n + " ") for who in locks.values() for n in names):
                 continue
-            # what is left to do differs: a delivered task leaves its worktree or a lock to clear; one with no merged
-            # PR to show may be work given up, handed over or delivered inside another PR, for wrap-up to sort; one
-            # delivered with nothing left stays only while a session file is unread, and so may still be running
-            left = any(w and os.path.isdir(w) for w in wts) or \
-                any(who == n or who.startswith(n + " ") for who in locks.values() for n in names)
-            kind = "gone_open" if not delivered else "gone_left" if left else "gone_unsure"
+            # what is left to do differs. While a session file is unread, whether it ended is not known at all: check
+            # first. Else a delivered task leaves its worktree or a lock to clear, and one whose PRs are not all merged
+            # may be work given up, handed over or delivered inside another PR, for wrap-up to sort
+            kind = "gone_unsure" if broken or shapeless or nameless else "gone_left" if delivered else "gone_open"
             tips.append((kind, T["h_gone"].format(who=r["who"])))
             continue
         wt = first(r.get("worktree"))

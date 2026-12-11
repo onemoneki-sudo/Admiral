@@ -542,7 +542,8 @@ class ToTidy(World):
         self.assertEqual(g["gone_open"]["items"], [f"registered but the session has ended: given-up-{i} "
                                                    f"(`admiral done --who \"given-up-{i}\"` once confirmed)"
                                                    for i in range(3)])
-        self.assertIn("3 ended sessions with no merged PR to show: have one session sort them out", g["gone_open"]["head"])
+        self.assertIn("3 ended sessions whose PRs are not all merged (or have none): have one session sort them out",
+                      g["gone_open"]["head"])
         self.assertIn("1 ended session whose PRs merged left a worktree or lock", g["gone_left"]["head"])
         self.assertIn("1 running session is not registered: each should register", g["unregistered"]["head"])
         self.assertEqual([x["kind"] for x in b["tidy"]][0], "gone_open")  # the largest first
@@ -562,6 +563,17 @@ class ToTidy(World):
         self.assertEqual(list(g), ["gone_unsure"])
         self.assertIn("may have ended, but a session file did not read", g["gone_unsure"]["head"])
 
+    def test_while_a_session_file_is_unread_no_ended_session_is_said_to_have_ended(self):
+        self.session(4, "keeper")
+        self.register("keeper")
+        with open(os.path.join(self.root, "sessions", "77.json"), "w") as fh:
+            fh.write("{ half written")  # it may be the file of either of them
+        self.ended("open-pr", "feat/a", "OPEN")
+        self.ended("left-tree", "feat/b", "MERGED", worktree=self.root)
+        g = self.groups(self.build())
+        self.assertEqual(list(g), ["gone_unsure"])
+        self.assertEqual(g["gone_unsure"]["n"], 2)
+
 
 class ToTidyInChinese(ToTidy):
     language = "zh"
@@ -572,10 +584,13 @@ class ToTidyInChinese(ToTidy):
         for i in range(2):
             self.ended(f"执行-{i}", f"feat/open-{i}", "CLOSED")
         g = self.groups(self.build())
-        self.assertEqual(g["gone_open"]["head"], "2 个对话已结束，看不到 PR 合并：交给一个对话按收尾规则（wrapup）整理，"
-                                                 "要你定的它分好类再给你")
+        self.assertEqual(g["gone_open"]["head"], "2 个对话已结束，PR 没有全部合并（或没有 PR）：交给一个对话按收尾规则"
+                                                 "（wrapup）整理，要你定的它分好类再给你")
 
     def test_merged_with_nothing_left_but_a_session_file_unread_is_its_own_kind(self):
+        pass
+
+    def test_while_a_session_file_is_unread_no_ended_session_is_said_to_have_ended(self):
         pass
 
 

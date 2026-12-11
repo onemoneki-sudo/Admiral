@@ -126,3 +126,11 @@ test('a board written before the groups opens its hints as they are', async ($, 
   await ui.press({ key: 'hints' })
   expect(JSON.stringify(await ui.findAll({}))).toContain('running but not registered: Loose')
 })
+
+test('a kind with one hint shows that hint without opening, and a long line is kept whole', async ($, on) => {
+  const head = '1 running session is not registered: each should register (admiral register), the step at its very end'
+  const { shown } = await mount($, on, { ...board, hints: ['running but not registered: Loose'],
+    tidy: [{ kind: 'unregistered', n: 1, head, items: ['running but not registered: Loose'] }] })
+  expect(shown).toContain('running but not registered: Loose')
+  expect(shown).toContain('{"wrap":"wrap"}'.slice(1, -1))
+})
