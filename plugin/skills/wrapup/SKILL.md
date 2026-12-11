@@ -13,11 +13,10 @@ leave the next batch one page.
 The session that owns the PR does it at once; if that session has been closed, its commander does it for that task
 only. Work that ends before a PR of its own merges or closes, or with none, is wrapped up the same way before its
 session closes: work given up, and work handed over, where the session taking over keeps what it still uses and the
-registration moves to it. A train's car whose session closes first frees its processes and locks and reports done,
-but keeps its worktree and branch: the train's owner deletes them once the train merges, as its plan lists them. A
-session that closed without wrapping up is wrapped up by its commander or, with none, by the session the person
-asks; the board lists it under To tidy while it is registered and its PRs are not all merged, or a worktree or lock
-of it remains.
+registration moves to it. A train's car whose session closes before the train merges frees its processes and locks
+and stays registered; the train's owner wraps it up once the train merges. A session that closed without wrapping up
+is wrapped up by its commander or, with none, by the session the person asks; while it stays registered and is not
+wrapped up, the board lists it under To tidy.
 
 1. Take stock from the machine and GitHub, not memory: worktrees, branches, locks, processes, registrations, plans,
    temporary data, each with whose it is (`admiral list`, `admiral lock status`, `git worktree list`).

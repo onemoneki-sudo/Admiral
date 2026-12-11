@@ -511,7 +511,10 @@ class PutAway(World):
 
     def test_github_not_answering_keeps_it(self):
         self.gh_down = True
-        self.assertEqual(self.kept(self.ended_with()), ["worker"])
+        b = self.ended_with()
+        self.assertEqual(self.kept(b), ["worker"])
+        self.assertEqual([(g["kind"], g["n"]) for g in b["tidy"] if g["kind"].startswith("gone")],
+                         [("gone_unsure", 1)])  # not known to be merged or not: said as such
 
     def test_a_session_still_running_is_left_to_its_wrap_up(self):
         self.session(3, "worker")

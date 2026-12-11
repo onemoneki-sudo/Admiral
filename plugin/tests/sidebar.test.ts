@@ -114,6 +114,7 @@ test('to tidy shows a line per kind, and each hint under it once opened', async 
   const tidy = [{ kind: 'gone_open', n: 2, head: '2 ended sessions with no merged PR to show: have one session sort them out', items: hints }]
   const { ui, shown } = await mount($, on, { ...board, hints, tidy })
   expect(shown).toContain('2 ended sessions with no merged PR to show')
+  expect(shown).toContain('"show"')  // two to open: the button is there
   expect(shown).not.toContain('Gone-1')
   await ui.press({ key: 'hints' })
   const opened = JSON.stringify(await ui.findAll({}))
@@ -133,4 +134,5 @@ test('a kind with one hint shows that hint without opening, and a long line is k
     tidy: [{ kind: 'unregistered', n: 1, head, items: ['running but not registered: Loose'] }] })
   expect(shown).toContain('running but not registered: Loose')
   expect(shown).toContain('{"wrap":"wrap"}'.slice(1, -1))
+  expect(shown).not.toContain('"show"')  // nothing more to open: no button for it
 })
