@@ -5,6 +5,13 @@ Each version says what changed for someone using Admiral. The version lives in `
 Claude Code keeps an installed plugin in its cache, one copy per version, so a change to the sidebar or the playbook
 reaches people only when the version moves.
 
+## 0.2.32 (2026-12-18)
+
+**Playbook**
+- roles: a commander's fix decision points to principles for the point every path passes through instead of
+  restating it; the benefit at realistic volume for a new mechanism and the reason (decisions after the plan review
+  go unreviewed) stay.
+
 ## 0.2.31 (2026-12-18)
 
 **Tidy**
