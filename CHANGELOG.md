@@ -5,6 +5,21 @@ Each version says what changed for someone using Admiral. The version lives in `
 Claude Code keeps an installed plugin in its cache, one copy per version, so a change to the sidebar or the playbook
 reaches people only when the version moves.
 
+## 0.2.31 (2026-12-18)
+
+**Tidy**
+- `admiral tidy` lists what ended work left behind (worktrees, local branches, registrations, records of worktrees
+  whose directory is gone) and, with `--apply`, clears what has shown no sign of use for `[tidy] quiet_days` (3 by
+  default). A sign is a process working in it, a session's command, edit or directory there (whether the session is
+  still open or not: an app keeps every conversation open), a registration naming it that reported, or git or its files
+  changing. Before anything goes, the commits no remote has, uncommitted changes and files that cannot be rebuilt are
+  archived under `<state dir>/tidy/archive`, and `admiral tidy restore ID` puts them back; too much to archive is left
+  for the person. Never touched: the main checkout, the default branch, a worktree locked with `git worktree lock`,
+  anything in `[tidy] keep`.
+- With `[tidy] auto = true` the background job runs it once a day, in a process of its own.
+- A session that comes back after its work was tidied is told what went and how to restore it: at its next
+  `admiral state` or `register`, and a Codex session before its next call.
+
 ## 0.2.30 (2026-12-11)
 
 **Board and sidebar**

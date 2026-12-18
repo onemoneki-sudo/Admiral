@@ -434,7 +434,7 @@ class Help(unittest.TestCase):
         found = self.parsers()
         self.assertEqual({w[0] for w, _ in found if w}, {
             "register", "state", "done", "list", "plan", "board", "statusline", "codex-hook", "send", "wait", "lock",
-            "run", "focus", "where", "doctor", "demo"})
+            "run", "focus", "where", "doctor", "demo", "tidy"})
         for words, p in found:
             self.assertTrue(p.description, words)
             self.assertIn("example", p.epilog or "", words)

@@ -21,6 +21,9 @@ mkdir -p "$state"
 trap 'echo "the refresh was stopped by a signal" > "$state/last-error.txt"; exit 143' TERM INT HUP
 "$here/bin/admiral" board --write 2> "$state/last-error.txt"
 code=$?
+# Once a day, with [tidy] auto = true, what ended work left behind is cleared (admiral tidy --apply). It goes on in a
+# process of its own, so this minute ends at once; it writes its own errors under <state_dir>/tidy.
+"$here/bin/admiral" tidy --auto > /dev/null 2>> "$state/last-error.txt"
 # Ended badly without a word (killed, say): left empty, the file would read as a refresh still under way.
 if [ $code -ne 0 ] && [ ! -s "$state/last-error.txt" ]; then
   echo "admiral board --write ended with status $code" > "$state/last-error.txt"

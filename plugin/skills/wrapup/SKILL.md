@@ -16,7 +16,8 @@ session closes: work given up, and work handed over, where the session taking ov
 registration moves to it. A train's car whose session closes before the train merges frees its processes and locks
 and stays registered; the train's owner wraps it up once the train merges. A session that closed without wrapping up
 is wrapped up by its commander or, with none, by the session the person asks; while it stays registered and is not
-wrapped up, the board lists it under To tidy.
+wrapped up, the board lists it under To tidy. What nobody wraps up, `admiral tidy` clears once nothing has used it for
+days, archiving first whatever git or a remote lacks (`admiral tidy --help`); it is the backstop, not the wrap-up.
 
 1. Take stock from the machine and GitHub, not memory: worktrees, branches, locks, processes, registrations, plans,
    temporary data, each with whose it is (`admiral list`, `admiral lock status`, `git worktree list`).

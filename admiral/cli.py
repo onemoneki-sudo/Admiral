@@ -175,6 +175,23 @@ def build_parser():
                 "The sidebar runs it when a name is clicked. Exit 1: no tab on that tty; 2: not a terminal device.",
                 "example:\n  admiral focus ttys003")
     f.add_argument("tty", metavar="TTY", help="the tab's terminal device, as the board records it (ttys003 or /dev/ttys003)")
+    t = command("tidy", "list what ended work left behind, and clear what nothing has used for days",
+                "Worktrees, local branches and registrations with no sign of use for [tidy] quiet_days (3 by "
+                "default): no process in them, no session's command, edit or directory there, no registration "
+                "naming them reporting, nothing in them changing. Whether a session is open does not count: an app "
+                "keeps every conversation open. --apply clears them, judging each again first; what git or a remote "
+                "does not have (commits, uncommitted changes, files that cannot be rebuilt) is archived under "
+                "<state dir>/tidy/archive first, so nothing is lost, and `admiral tidy restore ID` puts it back. "
+                "A session that comes back is told at its next admiral state or register (a Codex session, before "
+                "its next call). With [tidy] auto = true the background job runs --apply once a day. Never touched: "
+                "the main checkout, the default branch, a worktree locked with git worktree lock, [tidy] keep.",
+                "examples:\n  admiral tidy                       # list, read only\n"
+                "  admiral tidy --apply\n  admiral tidy restore 20261218-031500-worktree-fix-login")
+    t.add_argument("action", nargs="*", metavar="restore ID", help="restore ID: put an archived item back")
+    t.add_argument("--apply", action="store_true", help="clear what the list says it would")
+    t.add_argument("--all", action="store_true", help="list every item, not a few of each kind")
+    t.add_argument("--auto", action="store_true", help="what the background job runs: --apply once a day, only "
+                   "with [tidy] auto = true, in a process of its own")
     command("where", "print the state directory, where registrations, plans and the board files live",
             "The locks are under it too, in locks/, unless the config's [locks] dir says otherwise.",
             'example:\n  cat "$(admiral where)/board.md"')
@@ -189,6 +206,15 @@ def build_parser():
                     help="tie a demo session to a real terminal tab, so a click focuses it (repeatable)")
     dm.add_argument("--once", action="store_true", help="build the demo board once and exit")
     return ap
+
+
+def tidied(cfg):
+    """Tell a session that comes back what `admiral tidy` cleared of its work while it was quiet, once."""
+    from . import tidy
+    sid, _ = registry.caller(cfg)
+    box = tidy.notices(cfg, sid)
+    if box:
+        print(tidy.notice_text(cfg, box))
 
 
 def main(argv=None):
@@ -235,11 +261,22 @@ def main(argv=None):
         else:
             warn_not_running(cfg, a.who, a.lead)
             print(f"registered {a.who}")
+        tidied(cfg)
+    elif a.cmd == "tidy":
+        from . import tidy
+        if a.action[:1] == ["restore"] and len(a.action) == 2:
+            a.restore = a.action[1]
+        elif a.action:
+            sys.exit("admiral tidy takes no argument but: restore ID")
+        else:
+            a.restore = ""
+        sys.exit(tidy.main(cfg, a))
     elif a.cmd == "state":
         ok, msg = registry.set_phase(cfg, a.who, a.phase, a.note)
         if not ok:
             sys.exit(msg)
         print(f"{a.who}: {msg}")
+        tidied(cfg)
     elif a.cmd == "done":
         print(f"removed {a.who}" if registry.done(cfg, a.who) else f"no registration for {a.who}")
     elif a.cmd == "list":
