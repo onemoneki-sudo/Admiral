@@ -168,6 +168,83 @@ class Tidy(unittest.TestCase):
         self.assertTrue(os.path.isdir(self.repo))
         self.assertEqual(sh(self.repo, "branch", "--show-current"), "main")
 
+    def test_a_gone_detached_worktree_keeps_its_commits_in_the_archive(self):
+        p = self.worktree("detached")
+        self.write(p, "d.txt", "detached work\n")
+        sh(p, "add", "d.txt")
+        sh(p, "commit", "-qm", "detached")
+        head = sh(p, "rev-parse", "HEAD")
+        shutil.rmtree(p)
+        s = self.survey()
+        self.assertEqual(self.item(s, "gone", path=p)["archive"]["commits"], 1)
+        tidy.apply(self.cfg, s)
+        sh(self.repo, "reflog", "expire", "--expire=now", "--all")
+        sh(self.repo, "gc", "-q", "--prune=now")
+        aid = next(a for a in os.listdir(os.path.dirname(self.archive("x"))) if "-gone-" in a)
+        self.assertTrue(tidy.restore(self.cfg, aid)[0])
+        self.assertEqual(sh(p, "rev-parse", "HEAD"), head)
+
+    def test_changes_to_a_crlf_file_come_back_as_they_were(self):
+        with open(os.path.join(self.repo, "w.txt"), "wb") as fh:
+            fh.write(b"one\r\ntwo\r\n")
+        sh(self.repo, "add", "w.txt")
+        sh(self.repo, "commit", "-qm", "crlf")
+        sh(self.repo, "push", "-q", "origin", "HEAD:main")
+        p = self.worktree("crlf", "crlf")
+        with open(os.path.join(p, "w.txt"), "ab") as fh:
+            fh.write(b"three\r\n")
+        tidy.apply(self.cfg, self.survey())
+        aid = next(a for a in os.listdir(os.path.dirname(self.archive("x"))) if "-worktree-" in a)
+        ok, msg = tidy.restore(self.cfg, aid)
+        self.assertTrue(ok, msg)
+        with open(os.path.join(p, "w.txt"), "rb") as fh:
+            self.assertEqual(fh.read(), b"one\r\ntwo\r\nthree\r\n")
+
+    def test_a_worktree_with_a_submodule_is_left_for_the_person(self):
+        sub = os.path.join(self.dir, "sub")
+        sh(self.dir, "init", "-q", "sub")
+        self.write(sub, "s.txt", "s\n")
+        sh(sub, "add", ".")
+        sh(sub, "commit", "-qm", "s")
+        p = self.worktree("withsub", "withsub")
+        sh(p, "-c", "protocol.file.allow=always", "submodule", "add", "-q", sub, "sub")
+        sh(p, "commit", "-qm", "sub")
+        self.assertEqual(self.item(self.survey(), "worktree", path=p)["verdict"], "person")
+
+    def test_nothing_goes_when_its_commits_cannot_be_bundled(self):
+        p = self.worktree("nobundle", "nobundle")
+        self.write(p, "n.txt", "n\n")
+        sh(p, "add", "n.txt")
+        sh(p, "commit", "-qm", "n")
+        s = self.survey()
+        real_git = tidy.git
+        tidy.git = lambda repo, *a, **k: (SimpleNamespace(returncode=1, stdout="", stderr="refused")
+                                          if a[:1] == ("update-ref",) and len(a) == 3 else real_git(repo, *a, **k))
+        try:
+            done, skipped = tidy.apply(self.cfg, s)
+        finally:
+            tidy.git = real_git
+        self.assertTrue(os.path.isdir(p))
+        self.assertIn("nobundle", sh(self.repo, "branch", "--list", "nobundle"))
+        self.assertEqual(os.listdir(os.path.dirname(self.archive("x"))) if os.path.isdir(
+            os.path.dirname(self.archive("x"))) else [], [])  # no archive left of what stayed
+
+    def test_a_link_to_an_absolute_path_comes_back(self):
+        p = self.worktree("link", "link")
+        os.symlink("/etc/hosts", os.path.join(p, "hosts-link"))
+        tidy.apply(self.cfg, self.survey())
+        aid = next(a for a in os.listdir(os.path.dirname(self.archive("x"))) if "-worktree-" in a)
+        ok, msg = tidy.restore(self.cfg, aid)
+        self.assertTrue(ok, msg)
+        self.assertEqual(os.readlink(os.path.join(p, "hosts-link")), "/etc/hosts")
+
+    def test_main_and_master_stay_without_a_remote_to_say_which_is_default(self):
+        sh(self.repo, "remote", "remove", "origin")
+        sh(self.repo, "branch", "master")
+        sh(self.repo, "checkout", "-q", "-b", "other")
+        s = self.survey()
+        self.assertFalse([i for i in s.items if i.get("branch") in ("main", "master")])
+
     # ---- signs of use, each on its own ----
 
     def test_each_sign_of_use_keeps_a_worktree(self):
@@ -281,6 +358,12 @@ class Tidy(unittest.TestCase):
             fh.write("\n".join(json.dumps(x) for x in lines) + "\n")
         found = tidy.session_uses(self.cfg, [root, other], since)
         self.assertEqual(set(found), {root})
+        home = os.path.expanduser("~")
+        under_home = os.path.join(home, ".admiral-test-nonexistent", "wt")
+        with open(claude, "a") as fh:
+            fh.write(json.dumps({"timestamp": now, "sessionId": "c1", "message": {"content": [
+                {"type": "tool_use", "name": "Bash", "input": {"command": "cd ~/.admiral-test-nonexistent/wt && ls"}}]}}) + "\n")
+        self.assertIn(under_home, tidy.session_uses(self.cfg, [under_home], since))
         rollout = os.path.join(codex.CODEX_HOME, "sessions", "2026", "r.jsonl")
         os.makedirs(os.path.dirname(rollout))
         with open(rollout, "w") as fh:

@@ -90,7 +90,8 @@ WHY = {
            "lock": "a lock is held by {detail}", "checked_out": "checked out in {detail}",
            "live": "its session is at work", "unmounted": "its volume {detail} is not mounted",
            "too_big": "{detail} MB to archive, over [tidy] max_archive_mb", "git_error": "git could not read it: {detail}",
-           "no_lsof": "lsof could not list which processes work where", "changed": "it changed since it was listed"},
+           "no_lsof": "lsof could not list which processes work where", "changed": "it changed since it was listed",
+           "submodule": "it has submodules, whose work a worktree's archive does not hold"},
     "zh": {"main": "主 checkout", "default": "默认分支", "locked": "被 git worktree lock 锁着",
            "keep": "在 [tidy] keep 里", "process": "有进程在里面工作：{detail}",
            "session": "对话 {ago}前用过", "registration": "指向它的登记 {ago}前报过阶段",
@@ -98,7 +99,8 @@ WHY = {
            "lock": "锁被 {detail} 拿着", "checked_out": "在 {detail} 里检出着",
            "live": "它的对话正在干活", "unmounted": "所在的卷 {detail} 没挂载",
            "too_big": "要存档 {detail} MB，超过 [tidy] max_archive_mb", "git_error": "git 读不了：{detail}",
-           "no_lsof": "lsof 列不出哪些进程在哪里工作", "changed": "清点之后又变了"},
+           "no_lsof": "lsof 列不出哪些进程在哪里工作", "changed": "清点之后又变了",
+           "submodule": "有子模块，worktree 的存档装不下子模块里的工作"},
 }
 
 
@@ -137,6 +139,20 @@ def real(p):
 
 def inside(p, root):
     return p == root or p.startswith(root.rstrip("/") + "/")
+
+
+def admin_dir(cdir, path):
+    """A worktree's own directory in the repository (worktrees/<id>), found by the gitdir file that names it; "" when
+    none does."""
+    want = {os.path.join(path, ".git"), os.path.join(real(path), ".git")}
+    for g in glob.glob(os.path.join(glob.escape(cdir), "worktrees", "*", "gitdir")):
+        try:
+            with open(g, encoding="utf-8") as fh:
+                if fh.read().strip() in want:
+                    return os.path.dirname(g)
+        except OSError:
+            continue
+    return ""
 
 
 def worktrees(repo):
@@ -337,10 +353,15 @@ def session_uses(cfg, roots, since):
     Claude Code and Codex transcript written to since then."""
     if not roots:
         return {}
-    forms = {}
+    forms, home = {}, os.path.expanduser("~")
     for r in roots:
         for f in {r, real(r)}:
-            forms[f] = r
+            variants = {f, f.replace(" ", "\\ ")}  # as written, and as a shell command escapes its spaces
+            if inside(f, home):
+                rest = f[len(home):]
+                variants |= {"~" + rest, "$HOME" + rest, "${HOME}" + rest}
+            for v in variants:
+                forms[v] = r
     pattern = re.compile("|".join(re.escape(f) + r"(?![-\w.])" for f in sorted(forms, key=len, reverse=True)))
     parents = {os.path.dirname(f).encode() for f in forms}
     out = {}
@@ -487,7 +508,7 @@ class Survey:
         cdir = common_dir(repo)
         main = wts[0]
         checked_out = {w["branch"]: w["path"] for w in wts if w["branch"]}
-        quiet_wts, leaving = [], set()  # leaving: branches of worktrees that go, which go with them
+        quiet_wts, gone, leaving = [], [], set()  # leaving: branches of worktrees that go, which go with them
         for w in wts:
             if w["main"]:
                 continue
@@ -499,8 +520,13 @@ class Survey:
                     self.add("gone", repo, **base, verdict="person", why=why(cfg, "unmounted", detail=vol))
                 elif w["locked"]:
                     self.add("gone", repo, **base, verdict="in_use", why=why(cfg, "locked"))
-                else:
-                    self.add("gone", repo, **base, verdict="clear", archive={})
+                else:  # its directory is gone, but its HEAD's reflog goes with the record: archived like a worktree's
+                    adm = admin_dir(cdir, p)
+                    logs = [os.path.join(adm, "logs", "HEAD")] if adm else []
+                    if w["branch"]:
+                        logs.append(os.path.join(cdir, "logs", "refs", "heads", *w["branch"].split("/")))
+                    gone.append((self.add("gone", repo, **base, verdict="clear", archive={}),
+                                 [w["head"]] + reflog_commits(*logs)))
                     leaving.add(w["branch"])
                 continue
             if w["locked"]:
@@ -528,8 +554,8 @@ class Survey:
         for line in r.stdout.splitlines() if r.returncode == 0 else []:
             name, head, when = (line.split("\0") + ["", "", "0"])[:3]
             base = dict(branch=name, head=head, default=default_name)
-            if name in (default_name, main.get("branch")):
-                continue  # never touched, and not worth a line
+            if name in {default_name, main.get("branch"), "main", "master"}:
+                continue  # never touched, and not worth a line: whatever the remote says is default, these too
             if name in checked_out and name not in leaving:
                 continue  # it stays with its worktree, which says why
             if self.keep_listed(name):
@@ -546,7 +572,14 @@ class Survey:
                          why=why(cfg, "git", ago=ago(self.now - latest, cfg.language)))
                 continue
             quiet_branches.append((name, base, [head] + reflog_commits(log)))
-        walk = Unpushed(repo, [t for _, _, tips in quiet_wts + quiet_branches for t in tips])
+        walk = Unpushed(repo, [t for _, _, tips in quiet_wts + quiet_branches for t in tips]
+                        + [t for _, tips in gone for t in tips])
+        for item, tips in gone:
+            n, bundle = walk.of(tips)
+            if n < 0:
+                item.update(verdict="person", why=why(cfg, "git_error", detail=item["path"]))
+            else:
+                item["archive"] = {"commits": n, "bundle": bundle}
         self.merged = merged_heads(repo) if quiet_wts or quiet_branches else set()
         with ThreadPoolExecutor(max_workers=8) as pool:  # git's own work: the threads only wait on it
             judged = list(pool.map(lambda x: self.judge_worktree(repo, *x, walk, default_ref), quiet_wts))
@@ -592,6 +625,10 @@ class Survey:
         if st is None or n < 0:
             return dict(item, verdict="person", why=why(cfg, "git_error", detail=p))
         changed, untracked, kept = st
+        sub = git(p, "ls-files", "--stage")
+        if sub.returncode != 0 or any(ln.startswith("160000 ") for ln in sub.stdout.splitlines()):
+            # a submodule's own commits, changes and files are not in this worktree's: it cannot be archived whole
+            return dict(item, verdict="person", why=why(cfg, "submodule"))
         if size_of(p, untracked + kept, cfg.tidy_max_bytes) > cfg.tidy_max_bytes:
             return dict(item, verdict="person", why=why(cfg, "too_big", detail=f">{cfg.tidy_max_bytes // 2**20}"))
         archive = {"commits": n, "bundle": bundle, "changes": changed, "files": untracked + kept}
@@ -749,24 +786,29 @@ def write_archive(cfg, item, aid):
     info = {k: item.get(k) for k in ("kind", "repo", "path", "branch", "head", "who", "default", "landed")}
     info.update(id=aid, at=time.time())
     if a.get("bundle"):
-        refs = []
+        refs = {}
         try:
             for i, c in enumerate(a["bundle"]):
                 ref = f"refs/admiral-tidy/{aid}/{i}"
-                if git(repo, "update-ref", ref, c).returncode == 0:
-                    refs.append(ref)
+                r = git(repo, "update-ref", ref, c)
+                if r.returncode != 0:  # a commit not bundled would be lost: nothing goes
+                    raise RuntimeError(r.stderr.strip() or f"git update-ref {ref} failed")
+                refs[ref] = c
             r = git(repo, "bundle", "create", os.path.join(d, "commits.bundle"), *refs, "--not", "--remotes")
-            if r.returncode != 0 and "empty bundle" not in r.stderr:
+            if r.returncode != 0 and "empty bundle" in r.stderr:
+                refs = {}  # a remote has them all since the list: nothing to keep
+            elif r.returncode != 0:
                 raise RuntimeError(r.stderr.strip() or "git bundle failed")
         finally:
-            for ref in refs:
+            for ref in list(refs) or [f"refs/admiral-tidy/{aid}/{i}" for i in range(len(a["bundle"]))]:
                 git(repo, "update-ref", "-d", ref)
-        info["bundle_refs"] = {ref.rsplit("/", 1)[1]: c for ref, c in zip(refs, a["bundle"])}
-    if a.get("changes"):
-        r = git(item["path"], "diff", "--binary", "HEAD")
+        info["bundle_refs"] = {ref.rsplit("/", 1)[1]: c for ref, c in refs.items()}
+    if a.get("changes"):  # as bytes: text mode would turn a CRLF file's lines into LF and the patch would not apply
+        r = subprocess.run(["git", "-C", item["path"], "diff", "--binary", "HEAD"], capture_output=True,
+                           env=dict(os.environ, GIT_OPTIONAL_LOCKS="0", LC_ALL="C"))
         if r.returncode != 0:
-            raise RuntimeError(r.stderr.strip() or "git diff failed")
-        with open(os.path.join(d, "changes.patch"), "w", encoding="utf-8", errors="surrogateescape") as fh:
+            raise RuntimeError(r.stderr.decode(errors="replace").strip() or "git diff failed")
+        with open(os.path.join(d, "changes.patch"), "wb") as fh:
             fh.write(r.stdout)
     if a.get("files"):
         with tarfile.open(os.path.join(d, "files.tar.gz"), "w:gz") as tar:
@@ -853,8 +895,16 @@ def prune_notices(cfg, now):
             pass
 
 
+LOG_MAX = 4 * 2**20  # the log is moved to log.1.jsonl past this, the one before dropped
+
+
 def log(cfg, entry):
     os.makedirs(tidy_dir(cfg), exist_ok=True)
+    try:
+        if os.path.getsize(tidy_dir(cfg, "log.jsonl")) > LOG_MAX:
+            os.replace(tidy_dir(cfg, "log.jsonl"), tidy_dir(cfg, "log.1.jsonl"))
+    except OSError:
+        pass
     with open(tidy_dir(cfg, "log.jsonl"), "a", encoding="utf-8") as fh:
         fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
 
@@ -886,6 +936,7 @@ def apply(cfg, survey):
             sids = owners(cfg, item)
             act(cfg, item)
         except (OSError, RuntimeError, tarfile.TarError) as e:
+            shutil.rmtree(tidy_dir(cfg, "archive", aid), ignore_errors=True)  # it stays, so does nothing of it
             skipped.append(T["skipped"].format(what=what, why=str(e).splitlines()[0] if str(e) else type(e).__name__))
             continue
         if item["kind"] in ("worktree", "gone") and item.get("branch"):
@@ -901,18 +952,18 @@ def apply(cfg, survey):
 def restore(cfg, aid):
     """Put an archived item back: the worktree at its path on its branch, its commits, changes and files; a branch;
     a registration. (ok, message)."""
-    d = tidy_dir(cfg, "archive", os.path.basename(aid))
+    aid = os.path.basename(aid.rstrip("/"))
+    d = tidy_dir(cfg, "archive", aid)
     info = read_json(os.path.join(d, "info.json"))
     if not info:
         return False, f"no archive {aid} under {tidy_dir(cfg, 'archive')}"
     k, repo = info["kind"], info.get("repo")
     bundle = os.path.join(d, "commits.bundle")
-    if os.path.exists(bundle):
-        for i, c in (info.get("bundle_refs") or {}).items():  # back as refs, so gc keeps every commit
-            if git(repo, "cat-file", "-e", c + "^{commit}").returncode != 0:
-                r = git(repo, "fetch", "--no-write-fetch-head", bundle, f"refs/admiral-tidy/{aid}/{i}:refs/admiral-tidy/{aid}/{i}")
-                if r.returncode != 0:
-                    return False, r.stderr.strip()
+    if os.path.exists(bundle) and info.get("bundle_refs"):  # back as refs, every one, so gc keeps every commit
+        r = git(repo, "fetch", "--no-write-fetch-head", bundle,
+                f"refs/admiral-tidy/{aid}/*:refs/admiral-tidy/{aid}/*")
+        if r.returncode != 0:
+            return False, r.stderr.strip()
     head, branch = info.get("head"), info.get("branch")
     if k == "registration":
         reg = read_json(os.path.join(d, "registration.json"))
@@ -920,10 +971,14 @@ def restore(cfg, aid):
             return False, f"{aid} holds no registration"
         write_json(registry.path_of(cfg, reg), reg)
         return True, text(cfg)["restored"].format(what=reg["who"])
-    if branch and git(repo, "rev-parse", "--verify", "--quiet", "refs/heads/" + branch).returncode != 0:
-        r = git(repo, "branch", branch, head)
-        if r.returncode != 0:
-            return False, r.stderr.strip()
+    if branch:
+        now = git(repo, "rev-parse", "--verify", "--quiet", "refs/heads/" + branch).stdout.strip()
+        if now and now != head:  # made again since, and moved on: its changes were made against the old head
+            return False, f"branch {branch} now points at {now[:10]}, not {head[:10]}: rename it, then restore again"
+        if not now:
+            r = git(repo, "branch", branch, head)
+            if r.returncode != 0:
+                return False, r.stderr.strip()
     if k == "branch":
         return True, text(cfg)["restored"].format(what=branch)
     path = info["path"]
@@ -941,11 +996,18 @@ def restore(cfg, aid):
             return False, f"the worktree is back, but its changes did not apply: {r.stderr.strip()} ({patch})"
     files = os.path.join(d, "files.tar.gz")
     if os.path.exists(files):
-        try:
+        problems = []
+        try:  # the session's own files, links to anywhere among them: the tar filter, one member at a time
             with tarfile.open(files) as tar:
-                tar.extractall(path, filter="data")
+                for m in tar.getmembers():
+                    try:
+                        tar.extract(m, path, filter="tar")
+                    except (OSError, tarfile.TarError) as e:
+                        problems.append(f"{m.name}: {e}")
         except (OSError, tarfile.TarError) as e:
-            return False, f"the worktree is back, but its files did not unpack: {e} ({files})"
+            problems.append(str(e))
+        if problems:
+            return False, f"the worktree is back, but not all its files unpacked ({files}): " + "; ".join(problems[:5])
     return True, text(cfg)["restored"].format(what=path + (f" [{branch}]" if branch else ""))
 
 
