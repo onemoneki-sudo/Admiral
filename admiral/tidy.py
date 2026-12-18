@@ -348,6 +348,10 @@ def transcripts(cfg, since):
     return out
 
 
+TIMESTAMP = re.compile(rb'"timestamp"\s*:\s*"([^"]+)"')  # a line's own: its first; text inside a string is escaped
+CWD = re.compile(rb'"cwd"\s*:\s*"((?:[^"\\]|\\.)*)"')  # a session's or a Codex turn's directory
+
+
 def session_uses(cfg, roots, since):
     """root -> the latest time since `since` a session's line used it (a session open or not), read from every
     Claude Code and Codex transcript written to since then."""
@@ -363,22 +367,36 @@ def session_uses(cfg, roots, since):
             for v in variants:
                 forms[v] = r
     pattern = re.compile("|".join(re.escape(f) + r"(?![-\w.])" for f in sorted(forms, key=len, reverse=True)))
-    parents = {os.path.dirname(f).encode() for f in forms}
+    # a few top directories, not every worktree's parent: hundreds of `in` tests a line were most of the time
+    parents = {"/".join(f.split("/")[:4 if f.startswith("/") else 3]).encode() for f in forms}
+    near = re.compile(b"|".join(re.escape(x) for x in sorted(parents, key=len, reverse=True)))
     out = {}
     for t in transcripts(cfg, since):
         try:
             with open(t, "rb") as fh:
                 for line in fh:
-                    if not any(p in line for p in parents):
+                    # cheap first: most lines name none of these, are older than the quiet period, or are a tool's
+                    # output (never a use); only a line with a call in it is parsed whole
+                    if not near.search(line):
                         continue
-                    try:
-                        d = json.loads(line)
-                    except ValueError:
-                        continue
-                    at = stamp(d.get("timestamp")) if isinstance(d, dict) else None
+                    # the latest the line holds: an object nested in it may carry an older time of its own
+                    at = max((x for x in (stamp(m.decode(errors="replace")) for m in TIMESTAMP.findall(line))
+                              if x is not None), default=None)
                     if at is None or at < since:
                         continue
-                    for use in uses_in(d)[1]:
+                    uses = []
+                    for c in CWD.findall(line):
+                        try:
+                            uses.append(json.loads(b'"' + c + b'"'))
+                        except ValueError:
+                            pass
+                    if b'"tool_use"' in line or b'_call"' in line:
+                        try:
+                            d = json.loads(line)
+                        except ValueError:
+                            d = None
+                        uses += uses_in(d)[1] if isinstance(d, dict) else []
+                    for use in uses:
                         for m in pattern.finditer(use):
                             root = forms[m.group(0)]
                             out[root] = max(out.get(root, 0), at)
