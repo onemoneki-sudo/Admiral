@@ -31,7 +31,8 @@ all Admiral shows every Claude Code session on the machine and reads no GitHub.
     quiet_days = 3                          # no sign of use for this long counts as unused
     keep = []                               # paths and branch names (globs) never touched
     max_archive_mb = 500                    # more than this to archive: left for the person
-    regenerable = [".venv", ...]            # ignored paths a tool rebuilds, not archived (the default list below)
+    regenerable = []                        # ignored names a tool rebuilds, not archived, besides REGENERABLE
+                                            # below (globs, matched against each part of a path)
     repos = []                              # more repositories to tidy than [github] repo_dir and the projects'
 
     [progress]                              # what each milestone is worth, in percent
@@ -69,13 +70,12 @@ DEFAULTS = {
     "pacing": {"quiet_minutes": 30, "quiet_github_minutes": 15},
     "closing": {"idle_confirm_hours": 24, "idle_flag_days": 3, "stale_phase_hours": 24},
     "waiting": {"ask_fresh_hours": 12},  # an idle session's last ask older than this is no longer offered as waiting
-    "tidy": {"auto": False, "quiet_days": 3, "keep": [], "max_archive_mb": 500, "repos": [],
-             # what tools rebuild: a virtualenv, packages, caches, build output
-             "regenerable": [".venv", "venv", "node_modules", "__pycache__", "*.pyc", ".pytest_cache", ".mypy_cache",
-                             ".ruff_cache", ".hypothesis", ".tox", ".nox", ".cache", ".next", ".turbo",
-                             ".parcel-cache", ".gradle", "DerivedData", "Pods", "dist", "build", "*.egg-info",
-                             ".coverage", "htmlcov", ".DS_Store"]},
+    "tidy": {"auto": False, "quiet_days": 3, "keep": [], "max_archive_mb": 500, "repos": [], "regenerable": []},
 }
+# ignored paths tools rebuild, whatever the project: a virtualenv, packages, caches, build output
+REGENERABLE = [".venv", "venv", "node_modules", "__pycache__", "*.pyc", ".pytest_cache", ".mypy_cache", ".ruff_cache",
+               ".hypothesis", ".tox", ".nox", ".cache", ".next", ".turbo", ".parcel-cache", ".gradle", "DerivedData",
+               "Pods", "dist", "build", "*.egg-info", ".coverage", "htmlcov", ".DS_Store"]
 
 
 def merge(base, over):
@@ -119,7 +119,7 @@ class Config:
         self.tidy_quiet_s = max(1, float(t["quiet_days"])) * 86400  # never less than a day: a pause is not an end
         self.tidy_keep = [path(k) if k.startswith(("~", "/")) else k for k in t["keep"]]
         self.tidy_max_bytes = int(float(t["max_archive_mb"]) * 2**20)
-        self.tidy_regen = list(t["regenerable"])
+        self.tidy_regen = REGENERABLE + list(t["regenerable"])  # the project's own, besides what every one has
         self.tidy_repos = [path(r) for r in t["repos"]]
         # Several projects on one board, each with its directories and repository; none: the one project that
         # [sessions] project_dirs and [github] repo_dir describe, as always.
