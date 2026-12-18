@@ -271,6 +271,11 @@ def hook(cfg, event, starts, find_pid=codex_pid, name_of=thread_name, now=None, 
         box = take(cfg, sid)
         if box:
             return letter(box)  # the call does not run, so nothing of it is recorded
+    if kind == "PreToolUse":
+        from . import tidy  # here, not above: tidy reads Codex's threads through this module
+        tidied = tidy.notices(cfg, sid)
+        if tidied:  # back after a quiet spell: what was cleared, and how to restore it, before the call runs
+            return f"Admiral: this call was not run.\n\n{tidy.notice_text(cfg, tidied)}\n\nRun the call again if it still serves."
     return record(cfg, sid, kind, event, starts, find_pid, name_of, now, home_of)
 
 
